@@ -19,7 +19,6 @@ import { pageMetadata } from "@/lib/seo";
 import { firstMarkdownImage } from "@/lib/markdown-preview";
 import { toProjectTiles } from "@/lib/project-tiles";
 import { ProjectTile } from "@/components/project-tile";
-import { EmptyState } from "@/components/empty-state";
 import { mediaSrcSet, mediaVariant } from "@/lib/content-image";
 import {
   mergeHeroContent,
@@ -212,7 +211,9 @@ export default async function HomePage({
         </section>
       ) : null}
       <section className="home-section">
-        <div className="home-wrap home-writing">
+        <div
+          className={`home-wrap home-writing${latestJournals.length === 0 ? " is-single" : ""}`}
+        >
           <div>
             <div className="home-section-head">
               <h2>{dict.articles.title}</h2>
@@ -235,11 +236,11 @@ export default async function HomePage({
               <p className="card home-empty">{dict.articles.empty}</p>
             )}
           </div>
-          <div>
-            <div className="home-section-head">
-              <h2>{dict.journals.title}</h2>
-            </div>
-            {latestJournals.length > 0 ? (
+          {latestJournals.length > 0 ? (
+            <div>
+              <div className="home-section-head">
+                <h2>{dict.journals.title}</h2>
+              </div>
               <ul className="card journal-list">
                 {latestJournals.map((journal) => (
                   <JournalRow
@@ -249,14 +250,8 @@ export default async function HomePage({
                   />
                 ))}
               </ul>
-            ) : (
-              <EmptyState
-                compact
-                title={dict.journals.emptyTitle}
-                body={dict.journals.emptyBody}
-              />
-            )}
-          </div>
+            </div>
+          ) : null}
         </div>
       </section>
     </>

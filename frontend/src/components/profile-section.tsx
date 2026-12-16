@@ -1,4 +1,5 @@
 import { mediaUrl } from "@/lib/api";
+import { parseStructuredLines } from "@/lib/profile-lines";
 
 type ProfileLink = {
   label: string;
@@ -48,6 +49,8 @@ export function ProfileSection({ content }: Props) {
 
   if (!hasBody) return null;
 
+  const skillLines = content.skills ? parseStructuredLines(content.skills) : null;
+
   return (
     <section id="profile" className="home-section">
       <div className="home-wrap">
@@ -56,6 +59,7 @@ export function ProfileSection({ content }: Props) {
         </div>
         <div className="home-profile">
           {avatarSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={avatarSrc}
               alt=""
@@ -68,7 +72,20 @@ export function ProfileSection({ content }: Props) {
           ) : null}
           <dl className="home-profile-facts">
             <Row label={content.bioLabel}>{content.bio}</Row>
-            <Row label={content.skillsLabel}>{content.skills}</Row>
+            <Row label={content.skillsLabel}>
+              {skillLines ? (
+                <ul className="profile-skill-lines">
+                  {skillLines.map((line) => (
+                    <li key={line.label} className="profile-skill-line">
+                      <span className="profile-skill-key">{line.label}</span>
+                      <span className="profile-skill-val">{line.value}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                content.skills
+              )}
+            </Row>
             <Row label={content.experienceLabel}>{content.experience}</Row>
           </dl>
         </div>
