@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     github_anon_cache_ttl_seconds: int = 3600
 
     public_agent_enabled: bool = True
-    public_agent_model: str = "gemini-2.5-flash"
+    public_agent_model: str = "deepseek-v4-flash-0731"
     public_agent_max_tokens: int = 4096
     public_agent_rate_minute: int = 4
     public_agent_rate_hour: int = 20

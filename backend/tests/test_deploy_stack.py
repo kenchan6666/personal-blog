@@ -52,3 +52,94 @@ def test_deploy_workflow_gates_build_on_ci():
     assert "uses: ./.github/workflows/ci.yml" in deploy
     assert "needs: verify" in deploy
 
+
+def test_uniapi_default_model_is_deepseek_v4_flash():
+    compose = (ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    env_example = (ROOT / "deployment" / "env.example").read_text(encoding="utf-8")
+    config = (ROOT / "backend" / "app" / "config.py").read_text(encoding="utf-8")
+    assert "${VIOLA_AGENT_MODEL:-deepseek-v4-flash-0731}" in compose
+    assert "VIOLA_AGENT_MODEL=deepseek-v4-flash-0731" in env_example
+    assert "PUBLIC_AGENT_MODEL=deepseek-v4-flash-0731" in env_example
+    assert 'public_agent_model: str = "deepseek-v4-flash-0731"' in config
+
+
+def test_sync_uniapi_workflow_is_manual_and_masks_secret():
+    workflow = (
+        ROOT / ".github" / "workflows" / "sync-uniapi-config.yml"
+    ).read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in workflow
+    assert "push:" not in workflow
+    assert "group: production-deploy" in workflow
+    assert "::add-mask::" in workflow
+    assert "deployment/update_uniapi_env.py" in workflow
+    assert "--force-recreate api agent" in workflow
+    assert "/api/health" in workflow
+
+
+def test_update_uniapi_env_script_updates_preserves_and_secures(tmp_path):
+    import json
+    import os
+    import stat
+    import subprocess
+    import sys
+
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "# comment line\n"
+        "PUBLIC_ORIGIN=https://kenchan0522.blog\n"
+        "UNI_API_KEY=old-secret-value\n"
+        "PUBLIC_AGENT_MODEL=gemini-2.5-flash\n",
+        encoding="utf-8",
+    )
+    os.chmod(env_file, 0o644)
+
+    payload = json.dumps(
+        {
+            "UNI_API_KEY": "sk-new-test-token-123",
+            "PUBLIC_AGENT_MODEL": "deepseek-v4-flash-0731",
+            "VIOLA_AGENT_MODEL": "deepseek-v4-flash-0731",
+        }
+    )
+    script = ROOT / "deployment" / "update_uniapi_env.py"
+    proc = subprocess.run(
+        [sys.executable, str(script), str(env_file)],
+        input=payload,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert "sk-new-test-token-123" not in proc.stdout
+    assert "sk-new-test-token-123" not in proc.stderr
+
+    updated = env_file.read_text(encoding="utf-8")
+    assert "# comment line\n" in updated
+    assert "PUBLIC_ORIGIN=https://kenchan0522.blog\n" in updated
+    assert "UNI_API_KEY=sk-new-test-token-123\n" in updated
+    assert "PUBLIC_AGENT_MODEL=deepseek-v4-flash-0731\n" in updated
+    assert "VIOLA_AGENT_MODEL=deepseek-v4-flash-0731\n" in updated
+    assert "old-secret-value" not in updated
+    assert stat.S_IMODE(os.stat(env_file).st_mode) == 0o600
+
+
+def test_update_uniapi_env_script_rejects_disallowed_key_and_newlines(tmp_path):
+    import json
+    import subprocess
+    import sys
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("UNI_API_KEY=keep\n", encoding="utf-8")
+    script = ROOT / "deployment" / "update_uniapi_env.py"
+
+    for bad_payload in (
+        {"OWNER_EMAIL": "evil@example.com"},
+        {"UNI_API_KEY": "abc\nINJECTED=1"},
+    ):
+        proc = subprocess.run(
+            [sys.executable, str(script), str(env_file)],
+            input=json.dumps(bad_payload),
+            text=True,
+            capture_output=True,
+        )
+        assert proc.returncode != 0
+    assert env_file.read_text(encoding="utf-8") == "UNI_API_KEY=keep\n"
+
