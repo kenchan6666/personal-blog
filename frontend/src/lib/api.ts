@@ -1403,9 +1403,11 @@ export function emptyOwnerResumeTemplate(): OwnerResumeTemplate {
   };
 }
 
-export async function fetchPublicResumes(): Promise<PublicResumeCard[]> {
+export const fetchPublicResumes = cache(async function fetchPublicResumes(): Promise<
+  PublicResumeCard[]
+> {
   return publicJson<PublicResumeCard[]>(`${API_BASE}/api/public/resumes`);
-}
+});
 
 export async function fetchPublicResume(slug: string): Promise<PublicResume> {
   return publicJson<PublicResume>(

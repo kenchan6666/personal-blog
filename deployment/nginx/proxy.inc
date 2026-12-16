@@ -1,3 +1,18 @@
+    # Compress HTML/JSON/text/assets without touching SSE (text/event-stream).
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types
+        application/javascript
+        application/json
+        application/xml
+        image/svg+xml
+        text/css
+        text/plain
+        text/xml;
+
     location = / {
         return 302 /zh-Hant;
     }

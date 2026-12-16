@@ -6,6 +6,11 @@ import { getDictionary } from "@/i18n/dictionaries";
 import { defaultLocale, isLocale, type Locale } from "@/i18n/config";
 import type { PublicSite } from "@/lib/api";
 import { brandForShell, publicBrand } from "@/lib/site-content";
+import {
+  initialShellBrandState,
+  resolveDisplayedBrand,
+  withResolvedBrand,
+} from "@/lib/shell-brand";
 import { LocaleHtml } from "./locale-html";
 import { PublicGuide } from "./public-guide";
 import { RouteProgress } from "./route-progress";
@@ -23,43 +28,84 @@ function localeFromPath(pathname: string): Locale {
 
 type Props = {
   children: React.ReactNode;
+  initialLocale?: Locale;
+  initialBrand?: string;
+  initialHasResume?: boolean | null;
 };
 
-export function SiteShell({ children }: Props) {
+export function SiteShell({
+  children,
+  initialLocale = defaultLocale,
+  initialBrand,
+  initialHasResume = null,
+}: Props) {
   const pathname = usePathname();
   const locale = localeFromPath(pathname);
   const dict = getDictionary(locale);
-  const [brand, setBrand] = useState(() => publicBrand(dict.brand));
+  const admin = pathname.includes("/admin");
+  const [brandState, setBrandState] = useState(() =>
+    initialShellBrandState(initialLocale, initialBrand),
+  );
   const [open, setOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [hasResume, setHasResume] = useState<boolean | null>(null);
-  const closeGuide = useCallback(() => setGuideOpen(false), []);
+  const [hasResume, setHasResume] = useState<boolean | null>(initialHasResume);
+  const closeGuide = useCallback(() => {
+    setGuideOpen(false);
+  }, [setGuideOpen]);
   const unlockTimer = useRef<number | undefined>(undefined);
+  const prevAdminRef = useRef(admin);
+  const loadedLocalesRef = useRef<Set<Locale>>(
+    new Set(initialBrand?.trim() ? [initialLocale] : []),
+  );
+  const loadedResumesRef = useRef(initialHasResume !== null);
 
   useEffect(() => {
+    const returnedFromAdmin = prevAdminRef.current && !admin;
+    prevAdminRef.current = admin;
+    if (admin) return;
+
+    const shouldFetchSite =
+      returnedFromAdmin || !loadedLocalesRef.current.has(locale);
+    const shouldFetchResumes = returnedFromAdmin || !loadedResumesRef.current;
+    if (!shouldFetchSite && !shouldFetchResumes) return;
+
     const next = getDictionary(locale);
-    setBrand(publicBrand(next.brand));
     let ignore = false;
     const ctrl = new AbortController();
-    fetch(`/api/public/site?locale=${encodeURIComponent(locale)}`, {
-      signal: ctrl.signal,
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<PublicSite>) : null))
-      .then((site) => {
-        if (!ignore && site) setBrand(brandForShell(next, site));
+
+    if (shouldFetchSite) {
+      fetch(`/api/public/site?locale=${encodeURIComponent(locale)}`, {
+        signal: ctrl.signal,
       })
-      .catch(() => {});
-    fetch("/api/public/resumes", { signal: ctrl.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<unknown[]>) : []))
-      .then((rows) => {
-        if (!ignore) setHasResume(Array.isArray(rows) && rows.length > 0);
-      })
-      .catch(() => {});
+        .then((res) => (res.ok ? (res.json() as Promise<PublicSite>) : null))
+        .then((site) => {
+          if (!ignore && site) {
+            loadedLocalesRef.current.add(locale);
+            setBrandState((prev) =>
+              withResolvedBrand(prev, locale, brandForShell(next, site)),
+            );
+          }
+        })
+        .catch(() => {});
+    }
+
+    if (shouldFetchResumes) {
+      fetch("/api/public/resumes", { signal: ctrl.signal })
+        .then((res) => (res.ok ? (res.json() as Promise<unknown[]>) : null))
+        .then((rows) => {
+          if (!ignore && rows !== null) {
+            loadedResumesRef.current = true;
+            setHasResume(Array.isArray(rows) && rows.length > 0);
+          }
+        })
+        .catch(() => {});
+    }
+
     return () => {
       ignore = true;
       ctrl.abort();
     };
-  }, [locale, pathname]);
+  }, [admin, locale]);
 
   useEffect(() => {
     if (!open) return;
@@ -125,8 +171,8 @@ export function SiteShell({ children }: Props) {
     };
   }, [open]);
 
+  const brand = resolveDisplayedBrand(brandState, locale, publicBrand(dict.brand));
   const shellDict = { ...dict, brand };
-  const admin = pathname.includes("/admin");
 
   if (admin) {
     // Admin and login pages bring their own compact AdminTopBar.

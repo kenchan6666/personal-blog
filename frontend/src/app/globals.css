@@ -6368,6 +6368,14 @@ html[data-theme="dark"] .hero-stage-figure {
   color: var(--text-faint);
 }
 
+@media (min-width: 640px) {
+  /* Leave room below the footer row so the fixed bottom-right .guide-fab pill
+     never covers the right-hand footer links at the bottom of the page. */
+  .site-footer {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 .site-footer-inner {
   display: flex;
   flex-wrap: wrap;
@@ -6477,8 +6485,8 @@ html[data-theme="dark"] .hero-stage-figure {
   --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-open: 280ms;
   --dur-close: 200ms;
-  --dur-page-out: 160ms;
-  --dur-page-in: 240ms;
+  --dur-page-out: 110ms;
+  --dur-page-in: 200ms;
 }
 
 /* --- route transitions (React <ViewTransition> in [locale]/template) ---- */
@@ -6515,11 +6523,11 @@ html:active-view-transition .guide-fab {
 }
 
 ::view-transition-old(.page-exit) {
-  animation: page-out var(--dur-page-out) var(--ease-apple) both;
+  animation: page-out var(--dur-page-out) ease-out both;
 }
 
 ::view-transition-new(.page-enter) {
-  animation: page-in var(--dur-page-in) var(--ease-apple) 90ms both;
+  animation: page-in var(--dur-page-in) var(--ease-apple) var(--dur-page-out) both;
 }
 
 @keyframes page-out {
@@ -6531,7 +6539,7 @@ html:active-view-transition .guide-fab {
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
 }
 

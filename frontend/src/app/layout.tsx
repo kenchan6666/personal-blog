@@ -3,7 +3,10 @@ import { headers } from "next/headers";
 import { Geist_Mono, Noto_Sans_SC, Noto_Sans_TC } from "next/font/google";
 import { SiteShell } from "@/components/site-shell";
 import { ThemeScript } from "@/components/theme-script";
-import { defaultLocale, isLocale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { defaultLocale, isLocale, type Locale } from "@/i18n/config";
+import { fetchPublicResumes, fetchPublicSite } from "@/lib/api";
+import { brandForShell } from "@/lib/site-content";
 import "./globals.css";
 
 const notoSansTC = Noto_Sans_TC({
@@ -49,7 +52,14 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const raw = (await headers()).get("x-locale") ?? defaultLocale;
-  const locale = isLocale(raw) ? raw : defaultLocale;
+  const locale: Locale = isLocale(raw) ? raw : defaultLocale;
+  const dict = getDictionary(locale);
+  const [site, resumes] = await Promise.all([
+    fetchPublicSite(locale).catch(() => null),
+    fetchPublicResumes().catch(() => null),
+  ]);
+  const initialBrand = site ? brandForShell(dict, site) : undefined;
+  const initialHasResume = Array.isArray(resumes) ? resumes.length > 0 : null;
   return (
     <html
       lang={locale}
@@ -58,7 +68,13 @@ export default async function RootLayout({
     >
       <body className="min-h-full">
         <ThemeScript />
-        <SiteShell>{children}</SiteShell>
+        <SiteShell
+          initialLocale={locale}
+          initialBrand={initialBrand}
+          initialHasResume={initialHasResume}
+        >
+          {children}
+        </SiteShell>
       </body>
     </html>
   );
