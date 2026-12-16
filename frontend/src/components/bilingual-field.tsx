@@ -60,8 +60,10 @@ export function BilingualField({
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [uploading, setUploading] = useState(false);
   const [translating, setTranslating] = useState(false);
+  const [translatedBadge, setTranslatedBadge] = useState<string | null>(null);
   const [agentOpen, setAgentOpen] = useState(false);
   const insertionRun = useRef(0);
+  const translatedTimer = useRef<number | null>(null);
   const showPreview = previewable && multiline;
   const visualImages = allowImages && multiline;
 
@@ -87,6 +89,11 @@ export function BilingualField({
     const token = getSessionToken();
     if (!token || translating) return;
     setTranslating(true);
+    setTranslatedBadge(null);
+    if (translatedTimer.current !== null) {
+      window.clearTimeout(translatedTimer.current);
+      translatedTimer.current = null;
+    }
     try {
       const result = await translateOwnerLocalized(token, value);
       onChange({
@@ -97,6 +104,12 @@ export function BilingualField({
       setMode("edit");
       if (result.warnings?.length) {
         onTranslateError?.(result.warnings[0] ?? "translate_failed");
+      } else {
+        setTranslatedBadge(result.engine === "ai" ? "AI ✓" : "✓");
+        translatedTimer.current = window.setTimeout(() => {
+          setTranslatedBadge(null);
+          translatedTimer.current = null;
+        }, 2200);
       }
     } catch (error) {
       const code = error instanceof Error ? error.message : "translate_failed";
@@ -165,10 +178,15 @@ export function BilingualField({
             ) : null}
             <button
               type="button"
+              className={translatedBadge ? "segment-done" : ""}
               onClick={() => void onTranslate()}
               disabled={translating}
             >
-              {translating ? translatingLabel : translateLabel}
+              {translating
+                ? translatingLabel
+                : translatedBadge
+                  ? `${translateLabel} ${translatedBadge}`
+                  : translateLabel}
             </button>
           </span>
         </span>

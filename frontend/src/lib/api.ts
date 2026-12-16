@@ -465,6 +465,7 @@ export async function uploadOwnerMedia(
 export type TranslateResult = Localized & {
   source: string;
   warnings: string[];
+  engine?: "ai" | "fallback" | "machine" | "script";
 };
 
 export async function translateOwnerLocalized(

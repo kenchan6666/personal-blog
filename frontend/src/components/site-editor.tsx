@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Dictionary } from "@/i18n/dictionaries";
 import {
   emptyLocalized,
@@ -18,6 +18,7 @@ import {
   type OwnerSite,
 } from "@/lib/api";
 import { CONTACT_PRESETS, type ContactPreset } from "@/lib/contact-link";
+import { pruneEmptyNowItems, removeNowItemAt } from "@/lib/now-items";
 import { BilingualField } from "./bilingual-field";
 import { CmsCard } from "./cms-card";
 import { CmsModal } from "./cms-modal";
@@ -27,17 +28,29 @@ type Props = {
   dict: Dictionary;
 };
 
+type NowDraftEntry = {
+  uid: number;
+  item: OwnerNowItem;
+};
+
 export function SiteEditor({ dict }: Props) {
   const a = dict.admin;
   const [site, setSite] = useState<OwnerSite>(emptyOwnerSite());
   const [open, setOpen] = useState(false);
   const [nowOpen, setNowOpen] = useState(false);
+  const [nowDrafts, setNowDrafts] = useState<NowDraftEntry[]>([]);
+  const [nowDirty, setNowDirty] = useState(false);
+  const [freshNowUid, setFreshNowUid] = useState<number | null>(null);
+  const [removingNowIndex, setRemovingNowIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const nextUid = useRef(1);
+  const nowCardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const freshTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const token = getSessionToken();
@@ -47,6 +60,61 @@ export function SiteEditor({ dict }: Props) {
       .catch(() => setError(a.errorGeneric))
       .finally(() => setLoading(false));
   }, [a.errorGeneric]);
+
+  function makeNowDraft(item?: OwnerNowItem): NowDraftEntry {
+    const uid = nextUid.current++;
+    return {
+      uid,
+      item: item ?? {
+        label: emptyLocalized(),
+        text: emptyLocalized(),
+        note: emptyLocalized(),
+        order: 0,
+      },
+    };
+  }
+
+  function highlightAndScrollNow(uid: number) {
+    setFreshNowUid(uid);
+    if (freshTimer.current !== null) {
+      window.clearTimeout(freshTimer.current);
+    }
+    freshTimer.current = window.setTimeout(() => {
+      setFreshNowUid(null);
+      freshTimer.current = null;
+    }, 1500);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const el = nowCardRefs.current.get(uid);
+        if (!el) return;
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const input = el.querySelector<HTMLInputElement>("input");
+        input?.focus();
+      });
+    });
+  }
+
+  function openNowModal(appendNew = false) {
+    setMessage(null);
+    setError(null);
+    const existing = (site.nowItems ?? []).map((item) => makeNowDraft(item));
+    if (appendNew || existing.length === 0) {
+      const added = makeNowDraft({
+        label: emptyLocalized(),
+        text: emptyLocalized(),
+        note: emptyLocalized(),
+        order: existing.length,
+      });
+      setNowDrafts([...existing, added]);
+      setNowDirty(appendNew);
+      setNowOpen(true);
+      highlightAndScrollNow(added.uid);
+      return;
+    }
+    setNowDrafts(existing);
+    setNowDirty(false);
+    setNowOpen(true);
+  }
 
   function updateLink(index: number, patch: Partial<OwnerLink>) {
     setSite((prev) => ({
@@ -84,38 +152,57 @@ export function SiteEditor({ dict }: Props) {
     }));
   }
 
-  function updateNowItem(index: number, patch: Partial<OwnerNowItem>) {
-    setSite((prev) => ({
-      ...prev,
-      nowItems: (prev.nowItems ?? []).map((item, i) =>
-        i === index ? { ...item, ...patch } : item,
+  function updateNowDraft(uid: number, patch: Partial<OwnerNowItem>) {
+    setNowDrafts((prev) =>
+      prev.map((entry) =>
+        entry.uid === uid
+          ? { ...entry, item: { ...entry.item, ...patch } }
+          : entry,
       ),
-    }));
+    );
+    setNowDirty(true);
+    setMessage(null);
   }
 
-  function addNowItem() {
-    setSite((prev) => {
-      const current = prev.nowItems ?? [];
-      return {
-        ...prev,
-        nowItems: [
-          ...current,
-          {
-            label: emptyLocalized(),
-            text: emptyLocalized(),
-            note: emptyLocalized(),
-            order: current.length,
-          },
-        ],
-      };
+  function addNowDraft() {
+    const added = makeNowDraft({
+      label: emptyLocalized(),
+      text: emptyLocalized(),
+      note: emptyLocalized(),
+      order: nowDrafts.length,
     });
+    setNowDrafts((prev) => [...prev, added]);
+    setNowDirty(true);
+    setError(null);
+    setMessage(a.nowAdded);
+    highlightAndScrollNow(added.uid);
   }
 
-  function removeNowItem(index: number) {
-    setSite((prev) => ({
-      ...prev,
-      nowItems: (prev.nowItems ?? []).filter((_, i) => i !== index),
-    }));
+  function removeNowDraft(uid: number) {
+    setNowDrafts((prev) => prev.filter((entry) => entry.uid !== uid));
+    setNowDirty(true);
+    setMessage(null);
+  }
+
+  async function removeSavedNowItem(originalIndex: number) {
+    const token = getSessionToken();
+    if (!token || removingNowIndex !== null) return;
+    setRemovingNowIndex(originalIndex);
+    setMessage(null);
+    setError(null);
+    const nextNowItems = removeNowItemAt(site.nowItems ?? [], originalIndex);
+    try {
+      const saved = await saveOwnerSite(token, {
+        ...site,
+        nowItems: nextNowItems,
+      });
+      setSite(saved);
+      setMessage(a.deleted);
+    } catch {
+      setError(a.errorGeneric);
+    } finally {
+      setRemovingNowIndex(null);
+    }
   }
 
   async function onAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -189,6 +276,27 @@ export function SiteEditor({ dict }: Props) {
     try {
       const saved = await saveOwnerSite(token, site);
       setSite(saved);
+      setMessage(a.saved);
+    } catch {
+      setError(a.errorGeneric);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onSaveNow(e: React.FormEvent) {
+    e.preventDefault();
+    const token = getSessionToken();
+    if (!token) return;
+    setSaving(true);
+    setMessage(null);
+    setError(null);
+    const cleaned = pruneEmptyNowItems(nowDrafts.map((entry) => entry.item));
+    try {
+      const saved = await saveOwnerSite(token, { ...site, nowItems: cleaned });
+      setSite(saved);
+      setNowDrafts((saved.nowItems ?? []).map((item) => makeNowDraft(item)));
+      setNowDirty(false);
       setMessage(a.saved);
     } catch {
       setError(a.errorGeneric);
@@ -510,7 +618,7 @@ export function SiteEditor({ dict }: Props) {
                   </label>
                   <button
                     type="button"
-                    className="text-xs text-[var(--text-muted)] hover:text-[var(--danger)]"
+                    className="btn-danger-ghost text-xs"
                     onClick={() => removeLink(index)}
                   >
                     {a.removeLink}
@@ -526,34 +634,40 @@ export function SiteEditor({ dict }: Props) {
     <CmsCard
       title={a.fieldNow}
       action={
-        <button
-          type="button"
-          className="btn-ghost text-sm"
-          onClick={() => {
-            setMessage(null);
-            setError(null);
-            if ((site.nowItems ?? []).length === 0) {
-              addNowItem();
-            }
-            setNowOpen(true);
-          }}
-        >
-          {(site.nowItems ?? []).length > 0 ? a.editSite : a.addNow}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn-ghost text-sm"
+            onClick={() => openNowModal(true)}
+          >
+            + {a.addNow}
+          </button>
+          {(site.nowItems ?? []).length > 0 ? (
+            <button
+              type="button"
+              className="btn-ghost text-sm"
+              onClick={() => openNowModal(false)}
+            >
+              {a.editSite}
+            </button>
+          ) : null}
+        </div>
       }
     >
       {loading ? (
         <p className="text-sm text-[var(--text-muted)]">{a.loadingSite}</p>
       ) : (site.nowItems ?? []).length === 0 ? (
-        <p className="text-sm text-[var(--text-muted)]">
-          —
-        </p>
+        <p className="text-sm text-[var(--text-muted)]">—</p>
       ) : (
         <dl className="now-ledger-list">
-          {[...(site.nowItems ?? [])]
-            .sort((x, y) => x.order - y.order)
-            .map((item, idx) => (
-              <div key={idx} className="now-ledger-row">
+          {(site.nowItems ?? [])
+            .map((item, originalIndex) => ({ item, originalIndex }))
+            .sort((x, y) => x.item.order - y.item.order)
+            .map(({ item, originalIndex }) => (
+              <div
+                key={`${originalIndex}-${localizedText(item.label)}-${localizedText(item.text)}`}
+                className="now-ledger-row now-admin-row"
+              >
                 <dt className="now-ledger-key">{localizedText(item.label)}</dt>
                 <dd className="now-ledger-value">{localizedText(item.text)}</dd>
                 {localizedText(item.note) ? (
@@ -561,14 +675,32 @@ export function SiteEditor({ dict }: Props) {
                     {localizedText(item.note)}
                   </span>
                 ) : null}
+                <button
+                  type="button"
+                  className="btn-danger-ghost now-admin-remove text-xs"
+                  disabled={removingNowIndex !== null}
+                  onClick={() => void removeSavedNowItem(originalIndex)}
+                >
+                  {removingNowIndex === originalIndex ? a.saving : a.removeNow}
+                </button>
               </div>
             ))}
         </dl>
       )}
+      {!nowOpen && !open && message ? (
+        <p className="cms-status-pill is-ok mt-3">{message}</p>
+      ) : null}
+      {!nowOpen && !open && error ? (
+        <p className="cms-status-pill is-error mt-3">{error}</p>
+      ) : null}
 
       <CmsModal
         open={nowOpen}
-        title={a.fieldNow}
+        title={
+          nowDrafts.length > 0
+            ? `${a.fieldNow} · ${nowDrafts.length}`
+            : a.fieldNow
+        }
         closeLabel={a.close}
         onClose={() => setNowOpen(false)}
         footer={
@@ -584,9 +716,9 @@ export function SiteEditor({ dict }: Props) {
             <button
               type="button"
               className="btn-ghost"
-              onClick={addNowItem}
+              onClick={addNowDraft}
             >
-              {a.addNow}
+              + {a.addNow}
             </button>
             <button
               type="button"
@@ -595,63 +727,88 @@ export function SiteEditor({ dict }: Props) {
             >
               {a.close}
             </button>
-            {message ? (
-              <p className="text-sm text-[var(--text-muted)]">{message}</p>
-            ) : null}
             {error ? (
-              <p className="text-sm text-[var(--danger)]">{error}</p>
+              <span className="cms-status-pill is-error">{error}</span>
+            ) : message ? (
+              <span className="cms-status-pill is-ok">{message}</span>
+            ) : nowDirty ? (
+              <span className="cms-status-pill is-warn">{a.nowUnsaved}</span>
             ) : null}
           </>
         }
       >
-        <form id="now-form" onSubmit={onSave}>
-          <div className="flex flex-col gap-4">
-            {(site.nowItems ?? []).map((item, index) => (
-              <div
-                key={index}
-                className="rounded-[var(--radius-card)] border border-[var(--hairline)] p-4"
-              >
-                <BilingualField
-                  label={a.nowLabel}
-                  value={item.label}
-                  onChange={(label) => updateNowItem(index, { label })}
-                  {...previewProps}
-                />
-                <BilingualField
-                  label={a.nowText}
-                  value={item.text}
-                  onChange={(text) => updateNowItem(index, { text })}
-                  {...previewProps}
-                />
-                <BilingualField
-                  label={a.nowNote}
-                  value={item.note}
-                  onChange={(note) => updateNowItem(index, { note })}
-                  {...previewProps}
-                />
-                <label className="mb-3 block text-xs text-[var(--text-muted)]">
-                  {a.nowOrder}
-                  <input
-                    type="number"
-                    className="field field-narrow"
-                    value={item.order}
-                    onChange={(e) =>
-                      updateNowItem(index, {
-                        order: Number(e.target.value) || 0,
-                      })
-                    }
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="text-xs text-[var(--text-muted)] hover:text-[var(--danger)]"
-                  onClick={() => removeNowItem(index)}
-                >
-                  {a.removeNow}
-                </button>
-              </div>
-            ))}
-          </div>
+        <form id="now-form" onSubmit={onSaveNow}>
+          {nowDrafts.length === 0 ? (
+            <div className="now-editor-empty">
+              <p className="text-sm text-[var(--text-muted)]">
+                {a.nowEmptyModal}
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {nowDrafts.map((entry, index) => {
+                const heading = localizedText(entry.item.label);
+                return (
+                  <div
+                    key={entry.uid}
+                    ref={(node) => {
+                      if (node) {
+                        nowCardRefs.current.set(entry.uid, node);
+                      } else {
+                        nowCardRefs.current.delete(entry.uid);
+                      }
+                    }}
+                    className={`now-editor-card${freshNowUid === entry.uid ? " is-fresh" : ""}`}
+                  >
+                    <div className="now-editor-card-head">
+                      <span className="now-editor-card-title">
+                        #{index + 1}
+                        {heading ? ` · ${heading}` : ""}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-danger-ghost text-xs"
+                        onClick={() => removeNowDraft(entry.uid)}
+                      >
+                        {a.removeNow}
+                      </button>
+                    </div>
+                    <BilingualField
+                      label={a.nowLabel}
+                      value={entry.item.label}
+                      onChange={(label) => updateNowDraft(entry.uid, { label })}
+                      {...previewProps}
+                    />
+                    <BilingualField
+                      label={a.nowText}
+                      value={entry.item.text}
+                      onChange={(text) => updateNowDraft(entry.uid, { text })}
+                      {...previewProps}
+                    />
+                    <BilingualField
+                      label={a.nowNote}
+                      value={entry.item.note}
+                      onChange={(note) => updateNowDraft(entry.uid, { note })}
+                      {...previewProps}
+                    />
+                    <label className="block text-xs text-[var(--text-muted)]">
+                      {a.nowOrder}
+                      <input
+                        type="number"
+                        className="field field-narrow"
+                        value={entry.item.order}
+                        onChange={(e) =>
+                          updateNowDraft(entry.uid, {
+                            order: Number(e.target.value) || 0,
+                          })
+                        }
+                      />
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </form>
       </CmsModal>
     </CmsCard>

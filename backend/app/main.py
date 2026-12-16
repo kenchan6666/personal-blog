@@ -92,9 +92,9 @@ from app.image_variants import intrinsic_size, variant_path
 from app.search import SearchDoc, localized_values, run_search
 from app.store import bind_store, build_store, current_store, new_document
 from app.translate import (
-    GoogleGtxTranslator,
     MachineTranslator,
-    fill_localized,
+    build_translator,
+    fill_localized_detail,
 )
 
 
@@ -295,7 +295,7 @@ def create_app(
         client_secret=settings.github_client_secret,
         callback_url=settings.github_oauth_callback_url,
     )
-    resolved_translator: MachineTranslator = translator or GoogleGtxTranslator()
+    resolved_translator: MachineTranslator = translator or build_translator(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -548,7 +548,7 @@ def create_app(
     ) -> dict[str, object]:
         overwrite = bool(body.get("overwrite", True))
         try:
-            filled, source, warnings = await fill_localized(
+            result = await fill_localized_detail(
                 {locale: str(body.get(locale) or "") for locale in LOCALES},
                 translator=app.state.translator,
                 overwrite=overwrite,
@@ -558,7 +558,12 @@ def create_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(exc),
             ) from None
-        return {**filled, "source": source, "warnings": warnings}
+        return {
+            **result.filled,
+            "source": result.source,
+            "warnings": result.warnings,
+            "engine": result.engine,
+        }
 
     @app.get("/api/public/site")
     async def public_site(locale: str = "zh-Hant") -> dict[str, Any]:
