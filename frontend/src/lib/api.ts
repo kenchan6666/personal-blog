@@ -42,6 +42,13 @@ export type OwnerLink = {
   order: number;
 };
 
+export type OwnerNowItem = {
+  label: Localized;
+  text: Localized;
+  note: Localized;
+  order: number;
+};
+
 export type OwnerSite = {
   brand: Localized;
   heroHeadline: Localized;
@@ -62,12 +69,26 @@ export type OwnerSite = {
   aboutLead: Localized;
   aboutEmpty: Localized;
   links: OwnerLink[];
+  nowItems?: OwnerNowItem[];
+  nowUpdatedAt?: string;
 };
 
 export type PublicLink = {
   label: string;
   url: string;
   order: number;
+};
+
+export type PublicNowItem = {
+  label: string;
+  text: string;
+  note: string;
+  order: number;
+};
+
+export type PublicNow = {
+  updatedAt: string;
+  items: PublicNowItem[];
 };
 
 export type HeroVisual = {
@@ -95,6 +116,7 @@ export type PublicSite = {
     avatarUrl: string;
     links: PublicLink[];
   };
+  now?: PublicNow;
   pages?: {
     articlesLead: string;
     aboutLead: string;
@@ -151,6 +173,8 @@ export function emptyOwnerSite(): OwnerSite {
     aboutLead: emptyLocalized(),
     aboutEmpty: emptyLocalized(),
     links: [],
+    nowItems: [],
+    nowUpdatedAt: "",
   };
 }
 
@@ -296,9 +320,11 @@ export async function streamPublicGuide(
   question: string,
   history: PublicGuideMessage[],
   onDelta: (text: string) => void,
+  options?: { pagePath?: string; signal?: AbortSignal },
 ): Promise<string> {
   const response = await apiFetch(`${API_BASE}/api/public/guide/chat`, {
     method: "POST",
+    signal: options?.signal,
     headers: {
       "Content-Type": "application/json",
       "X-Visitor-ID": publicGuideVisitorId(),
@@ -307,6 +333,7 @@ export async function streamPublicGuide(
       locale,
       question,
       history: history.slice(-6),
+      ...(options?.pagePath ? { pagePath: options.pagePath } : {}),
     }),
   });
   if (!response.ok || !response.body) {

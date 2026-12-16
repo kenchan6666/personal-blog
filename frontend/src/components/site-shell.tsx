@@ -207,6 +207,7 @@ export function SiteShell({
       />
       <PublicGuide
         locale={locale}
+        pathname={pathname}
         dict={shellDict.guide}
         open={guideOpen}
         onClose={closeGuide}

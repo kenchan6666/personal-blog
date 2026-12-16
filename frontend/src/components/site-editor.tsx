@@ -14,6 +14,7 @@ import {
   uploadOwnerHeroVisual,
   clearOwnerHeroVisual,
   type OwnerLink,
+  type OwnerNowItem,
   type OwnerSite,
 } from "@/lib/api";
 import { CONTACT_PRESETS, type ContactPreset } from "@/lib/contact-link";
@@ -79,6 +80,40 @@ export function SiteEditor({ dict }: Props) {
     setSite((prev) => ({
       ...prev,
       links: prev.links.filter((_, i) => i !== index),
+    }));
+  }
+
+  function updateNowItem(index: number, patch: Partial<OwnerNowItem>) {
+    setSite((prev) => ({
+      ...prev,
+      nowItems: (prev.nowItems ?? []).map((item, i) =>
+        i === index ? { ...item, ...patch } : item,
+      ),
+    }));
+  }
+
+  function addNowItem() {
+    setSite((prev) => {
+      const current = prev.nowItems ?? [];
+      return {
+        ...prev,
+        nowItems: [
+          ...current,
+          {
+            label: emptyLocalized(),
+            text: emptyLocalized(),
+            note: emptyLocalized(),
+            order: current.length,
+          },
+        ],
+      };
+    });
+  }
+
+  function removeNowItem(index: number) {
+    setSite((prev) => ({
+      ...prev,
+      nowItems: (prev.nowItems ?? []).filter((_, i) => i !== index),
     }));
   }
 
@@ -477,6 +512,66 @@ export function SiteEditor({ dict }: Props) {
                     onClick={() => removeLink(index)}
                   >
                     {a.removeLink}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 border-t border-[var(--hairline)] pt-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-sm font-semibold">{a.fieldNow}</h3>
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                onClick={addNowItem}
+              >
+                {a.addNow}
+              </button>
+            </div>
+            <div className="flex flex-col gap-4">
+              {(site.nowItems ?? []).map((item, index) => (
+                <div
+                  key={index}
+                  className="rounded-[var(--radius-card)] border border-[var(--hairline)] p-4"
+                >
+                  <BilingualField
+                    label={a.nowLabel}
+                    value={item.label}
+                    onChange={(label) => updateNowItem(index, { label })}
+                    {...previewProps}
+                  />
+                  <BilingualField
+                    label={a.nowText}
+                    value={item.text}
+                    onChange={(text) => updateNowItem(index, { text })}
+                    {...previewProps}
+                  />
+                  <BilingualField
+                    label={a.nowNote}
+                    value={item.note}
+                    onChange={(note) => updateNowItem(index, { note })}
+                    {...previewProps}
+                  />
+                  <label className="mb-3 block text-xs text-[var(--text-muted)]">
+                    {a.nowOrder}
+                    <input
+                      type="number"
+                      className="field field-narrow"
+                      value={item.order}
+                      onChange={(e) =>
+                        updateNowItem(index, {
+                          order: Number(e.target.value) || 0,
+                        })
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="text-xs text-[var(--text-muted)] hover:text-[var(--danger)]"
+                    onClick={() => removeNowItem(index)}
+                  >
+                    {a.removeNow}
                   </button>
                 </div>
               ))}

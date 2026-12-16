@@ -75,6 +75,7 @@ from app.models import (
     Journal,
     KnowledgeRecord,
     LinkItem,
+    NowItem,
     Resume,
     ResumeTemplate,
     OwnerSecret,
@@ -134,6 +135,13 @@ class LinkInput(BaseModel):
     order: int = 0
 
 
+class NowItemInput(BaseModel):
+    label: dict[str, str] = Field(default_factory=empty_localized)
+    text: dict[str, str] = Field(default_factory=empty_localized)
+    note: dict[str, str] = Field(default_factory=empty_localized)
+    order: int = 0
+
+
 class SiteUpdateBody(BaseModel):
     brand: dict[str, str] = Field(default_factory=empty_localized)
     heroHeadline: dict[str, str] = Field(default_factory=empty_localized)
@@ -145,6 +153,7 @@ class SiteUpdateBody(BaseModel):
     experience: dict[str, str] = Field(default_factory=empty_localized)
     publicEmail: str = ""
     links: list[LinkInput] = Field(default_factory=list)
+    nowItems: list[NowItemInput] | None = None
     heroVisualPosX: float = 50
     heroVisualPosY: float = 50
     heroVisualScale: float = 100
@@ -583,6 +592,26 @@ def create_app(
             LinkItem(label=item.label, url=item.url, order=item.order)
             for item in body.links
         ]
+        if body.nowItems is not None:
+            site.now_items = [
+                NowItem(
+                    label=item.label,
+                    text=item.text,
+                    note=item.note,
+                    order=item.order,
+                )
+                for item in body.nowItems
+            ]
+            has_content = any(
+                any(v.strip() for v in item.label.values())
+                or any(v.strip() for v in item.text.values())
+                for item in site.now_items
+            )
+            site.now_updated_at = (
+                datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                if has_content
+                else ""
+            )
         site.hero_visual_pos_x = clamp(body.heroVisualPosX, 0, 100)
         site.hero_visual_pos_y = clamp(body.heroVisualPosY, 0, 100)
         site.hero_visual_scale = clamp(body.heroVisualScale, 80, 180)

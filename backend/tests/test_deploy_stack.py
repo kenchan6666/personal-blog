@@ -14,6 +14,8 @@ def test_prod_compose_defines_frontend_api_mongo_redis_nginx():
         assert name in compose
     assert "80:80" in compose
     assert "443:443" in compose
+    assert "./deployment/nginx:/etc/nginx/portfolio:ro" in compose
+    assert "./deployment/nginx/proxy.inc:" not in compose
 
 
 def test_nginx_proxies_site_and_api():

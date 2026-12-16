@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AboutStory } from "@/components/about-story";
+import { NowLedger } from "@/components/now-ledger";
 import { PageFrame } from "@/components/page-frame";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
@@ -55,6 +56,12 @@ export default async function AboutPage({
 
   return (
     <PageFrame title={dict.about.title} lead={lead} narrow>
+      <NowLedger
+        now={site?.now}
+        eyebrow={dict.now.eyebrow}
+        locale={locale}
+        compact
+      />
       {modules.length === 0 ? (
         <p className="about-empty">{empty}</p>
       ) : (

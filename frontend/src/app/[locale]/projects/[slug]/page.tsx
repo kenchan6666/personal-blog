@@ -3,15 +3,18 @@ import { notFound } from "next/navigation";
 import { MarkdownBody } from "@/components/markdown-body";
 import { PageFrame, PagePanel } from "@/components/page-frame";
 import { SoftLoader } from "@/components/page-loading";
+import { ShareActions } from "@/components/share-actions";
 import { SourceBrowser } from "@/components/source-browser";
 import { getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
 import {
   fetchPublicProject,
+  fetchPublicSite,
   fetchPublicSource,
   type SourceRepo,
 } from "@/lib/api";
 import { pageMetadata } from "@/lib/seo";
+import { brandForShell } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
 
@@ -75,8 +78,12 @@ export default async function ProjectDetailPage({
   const locale = raw as Locale;
   const dict = getDictionary(locale);
   const copy = dict.projects;
-  const project = await fetchPublicProject(locale, slug);
+  const [project, site] = await Promise.all([
+    fetchPublicProject(locale, slug),
+    fetchPublicSite(locale).catch(() => null),
+  ]);
   if (!project) notFound();
+  const brand = brandForShell(dict, site);
 
   return (
     <PageFrame
@@ -84,6 +91,15 @@ export default async function ProjectDetailPage({
       lead={project.summary}
       back={{ href: `/${locale}/projects`, label: dict.nav.projects }}
     >
+      <ShareActions
+        title={project.title}
+        summary={project.summary}
+        kicker={dict.nav.projects}
+        meta={project.sourceRepo?.fullName || ""}
+        brand={brand}
+        slug={project.slug}
+        labels={dict.share}
+      />
       {project.body ? (
         <PagePanel label={copy.about}>
           <MarkdownBody source={project.body} />

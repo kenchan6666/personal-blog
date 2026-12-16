@@ -141,3 +141,89 @@ def test_github_anonymous_requests_do_not_send_empty_bearer() -> None:
     client = HttpGitHub(client_id="", client_secret="", callback_url="")
 
     assert "Authorization" not in client._headers("")
+
+
+def test_parse_page_path_extracts_section_and_slug_safely() -> None:
+    from app.public_agent import _parse_page_path
+
+    assert _parse_page_path("/zh-Hant/projects/customer") == ("projects", "customer")
+    assert _parse_page_path("/en/articles/taiko/7708") == ("articles", "7708")
+    assert _parse_page_path("/zh-Hans/journals/hello-world") == ("journals", "hello-world")
+    assert _parse_page_path("/zh-Hant/resume/resume") == ("resume", "resume")
+    assert _parse_page_path("/en/about") == ("about", "")
+    assert _parse_page_path("/zh-Hant") is None
+    assert _parse_page_path("https://evil.example/projects/customer") is None
+    assert _parse_page_path("/zh-Hant/projects/../admin") is None
+
+
+def test_topic_gate_accepts_deictic_questions_when_viewing_portfolio_page() -> None:
+    projects = [project("personal-blog", "Personal Blog")]
+
+    assert _is_portfolio_question(
+        "总结一下这篇的重点",
+        projects,
+        page_path="/zh-Hant/articles/taiko/7708",
+    )
+    assert _is_portfolio_question(
+        "Summarize this page",
+        projects,
+        page_path="/en/projects/personal-blog",
+    )
+    assert not _is_portfolio_question(
+        "Write a sorting algorithm for me",
+        projects,
+        page_path="/en/projects/personal-blog",
+    )
+
+
+@pytest.mark.asyncio
+async def test_public_context_includes_current_article_and_project_from_page_path(
+    app,
+) -> None:
+    import json
+
+    from app.models import Article
+    from app.public_agent import _public_context
+    from app.store import current_store, new_document
+
+    store = current_store()
+    art = new_document(
+        Article,
+        slug="deep-dive",
+        title={"zh-Hant": "深度筆記", "zh-Hans": "深度笔记", "en": "Deep Dive"},
+        summary={"zh-Hant": "摘要", "zh-Hans": "摘要", "en": "Summary"},
+        body={
+            "zh-Hant": "這是一篇詳細分析架構的長文正文。",
+            "zh-Hans": "这是一篇详细分析架构的长文正文。",
+            "en": "Full article body discussing architecture.",
+        },
+        status="published",
+        order=1,
+    )
+    await store.insert(art)
+
+    raw = await _public_context(
+        app,
+        "en",
+        [],
+        "Summarize this",
+        page_path="/en/articles/tech/deep-dive",
+    )
+    data = json.loads(raw)
+    assert data["currentPage"]["section"] == "article"
+    assert data["currentPage"]["title"] == "Deep Dive"
+    assert "Full article body discussing architecture." in data["currentPage"]["body"]
+
+    proj = project("customer", "Customer App")
+    raw_proj = await _public_context(
+        app,
+        "en",
+        [proj],
+        "What does this solve?",
+        page_path="/en/projects/customer",
+    )
+    proj_data = json.loads(raw_proj)
+    assert proj_data["currentPage"]["section"] == "project"
+    assert proj_data["currentPage"]["title"] == "Customer App"
+    assert proj_data["projects"][0]["url"] == "/en/projects/customer"
+

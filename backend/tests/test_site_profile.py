@@ -174,3 +174,52 @@ async def test_owner_can_save_public_page_copy(client, mailer, settings):
 
     english = await client.get("/api/public/site", params={"locale": "en"})
     assert english.json()["pages"]["articlesLead"] == "Notes on taiko and engineering."
+
+
+@pytest.mark.asyncio
+async def test_owner_can_save_and_resolve_now_items(client, mailer, settings):
+    token = await _owner_token(client, mailer, settings)
+    saved = await client.put(
+        "/api/owner/site",
+        json={
+            "nowItems": [
+                {
+                    "label": {"zh-Hant": "太鼓", "en": "Taiko"},
+                    "text": {"zh-Hant": "磨裏消失 24 分手順", "en": "Drilling 24th streams"},
+                    "note": {"zh-Hant": "紫雅", "en": "Purple Dan"},
+                    "order": 2,
+                },
+                {
+                    "label": {"zh-Hant": "工作", "en": "Work"},
+                    "text": {"zh-Hant": "在 ZKG 寫 2QS", "en": "Building 2QS at ZKG"},
+                    "note": {"zh-Hant": "HK", "en": "HK"},
+                    "order": 1,
+                },
+            ]
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert saved.status_code == 200
+    body = saved.json()
+    assert len(body["nowItems"]) == 2
+    assert len(body["nowUpdatedAt"]) == 10  # YYYY-MM-DD
+
+    zh = await client.get("/api/public/site", params={"locale": "zh-Hant"})
+    assert zh.status_code == 200
+    now = zh.json()["now"]
+    assert now["updatedAt"] == body["nowUpdatedAt"]
+    assert [item["label"] for item in now["items"]] == ["工作", "太鼓"]
+    assert now["items"][0]["text"] == "在 ZKG 寫 2QS"
+
+    en = await client.get("/api/public/site", params={"locale": "en"})
+    assert [item["label"] for item in en.json()["now"]["items"]] == ["Work", "Taiko"]
+
+    # Omitting nowItems on a subsequent update preserves existing entries.
+    partial = await client.put(
+        "/api/owner/site",
+        json={"publicEmail": "keep@example.com"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert partial.status_code == 200
+    assert len(partial.json()["nowItems"]) == 2
+

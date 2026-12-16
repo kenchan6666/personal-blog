@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
 import {
   streamPublicGuide,
   type PublicGuideMessage,
 } from "@/lib/api";
+import {
+  guidePromptsForPath,
+  resolveInternalGuideHref,
+} from "@/lib/guide-context";
 import {
   nextTypedText,
   typewriterDelayMs,
@@ -15,6 +20,7 @@ import { MarkdownBody } from "./markdown-body";
 
 type Props = {
   locale: Locale;
+  pathname: string;
   dict: Dictionary["guide"];
   open: boolean;
   onClose: () => void;
@@ -68,7 +74,8 @@ function errorText(code: string, dict: Dictionary["guide"]): string {
   return dict.unavailable;
 }
 
-export function PublicGuide({ locale, dict, open, onClose }: Props) {
+export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
+  const router = useRouter();
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -76,6 +83,8 @@ export function PublicGuide({ locale, dict, open, onClose }: Props) {
   const [idleSince, setIdleSince] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const prompts = guidePromptsForPath(pathname, dict);
   const liveAssistant = [...messages]
     .reverse()
     .find((item) => item.role === "assistant");
@@ -124,6 +133,47 @@ export function PublicGuide({ locale, dict, open, onClose }: Props) {
     });
   }, [messages, typed, typing]);
 
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  function resetConversation() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setMessages([]);
+    setInput("");
+    setError("");
+    setSending(false);
+    setIdleSince("");
+    window.requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  function onMessageClick(event: MouseEvent<HTMLDivElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
+    if (!anchor) return;
+    const internalHref = resolveInternalGuideHref(
+      anchor.getAttribute("href"),
+      window.location.origin,
+    );
+    if (!internalHref) return;
+    event.preventDefault();
+    onClose();
+    router.push(internalHref);
+  }
+
   async function ask(question: string) {
     const text = question.trim();
     if (!text || sending || typing) return;
@@ -133,6 +183,8 @@ export function PublicGuide({ locale, dict, open, onClose }: Props) {
       .slice(-6);
     const userId = crypto.randomUUID();
     const assistantId = crypto.randomUUID();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     setMessages((current) => [
       ...current,
       { id: userId, role: "user", content: text },
@@ -142,16 +194,23 @@ export function PublicGuide({ locale, dict, open, onClose }: Props) {
     setError("");
     setSending(true);
     try {
-      await streamPublicGuide(locale, text, history, (delta) => {
-        setMessages((current) =>
-          current.map((message) =>
-            message.id === assistantId
-              ? { ...message, content: message.content + delta }
-              : message,
-          ),
-        );
-      });
+      await streamPublicGuide(
+        locale,
+        text,
+        history,
+        (delta) => {
+          setMessages((current) =>
+            current.map((message) =>
+              message.id === assistantId
+                ? { ...message, content: message.content + delta }
+                : message,
+            ),
+          );
+        },
+        { pagePath: pathname, signal: ctrl.signal },
+      );
     } catch (reason) {
+      if (ctrl.signal.aborted) return;
       const code = reason instanceof Error ? reason.message : "";
       setError(errorText(code, dict));
       setMessages((current) =>
@@ -161,7 +220,10 @@ export function PublicGuide({ locale, dict, open, onClose }: Props) {
         ),
       );
     } finally {
-      setSending(false);
+      if (abortRef.current === ctrl) {
+        abortRef.current = null;
+        setSending(false);
+      }
     }
   }
 
@@ -198,6 +260,30 @@ export function PublicGuide({ locale, dict, open, onClose }: Props) {
               {dict.title}
             </h2>
           </div>
+          {messages.length > 0 ? (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={dict.reset}
+              title={dict.reset}
+              onClick={resetConversation}
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+            </button>
+          ) : null}
           <button
             type="button"
             className="icon-btn"
@@ -208,12 +294,16 @@ export function PublicGuide({ locale, dict, open, onClose }: Props) {
           </button>
         </header>
 
-        <div className="public-guide-messages" aria-live="polite">
+        <div
+          className="public-guide-messages"
+          aria-live="polite"
+          onClick={onMessageClick}
+        >
           {messages.length === 0 ? (
             <div className="public-guide-welcome">
               <p>{dict.intro}</p>
               <div className="public-guide-prompts">
-                {dict.prompts.map((prompt) => (
+                {prompts.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"

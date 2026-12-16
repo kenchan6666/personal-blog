@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Hero } from "@/components/hero";
+import { NowLedger } from "@/components/now-ledger";
 import { ProfileSection } from "@/components/profile-section";
 import { getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
@@ -175,6 +176,11 @@ export default async function HomePage({
         )}
       />
       <ProfileSection content={mergeProfileContent(dict, site)} />
+      <NowLedger
+        now={site?.now}
+        eyebrow={dict.now.eyebrow}
+        locale={locale}
+      />
       {featured ? (
         <section className="home-section">
           <div className="home-wrap">
