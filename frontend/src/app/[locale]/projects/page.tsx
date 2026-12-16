@@ -6,6 +6,10 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { fetchPublicProjects } from "@/lib/api";
 import { pageMetadata } from "@/lib/seo";
 import { toProjectTiles } from "@/lib/project-tiles";
+import {
+  extractProjectLanguageFilters,
+  projectLanguageTags,
+} from "@/lib/project-filters";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +40,7 @@ export default async function ProjectsPage({
   const dict = getDictionary(locale);
   const projects = await fetchPublicProjects(locale);
   const tiles = await toProjectTiles(projects, locale);
+  const langFilters = extractProjectLanguageFilters(tiles);
 
   return (
     <PageFrame title={dict.nav.projects}>
@@ -47,28 +52,20 @@ export default async function ProjectsPage({
           results: dict.archive.results,
           empty: dict.projects.empty,
           noMatch: dict.archive.noMatch,
+          filter: dict.archive.filter,
+          clearFilters: dict.archive.clearFilters,
+          filterGroupLabel: dict.archive.stackLabel,
         }}
-        filters={[
-          { id: "source", label: dict.archive.withSource },
-          { id: "public", label: dict.archive.publicRepo },
-          { id: "private", label: dict.archive.privateRepo },
-        ]}
+        filters={langFilters}
         sourceLabel={dict.projects.source}
-        items={projects.map((project, index) => {
-          const tags: string[] = [];
-          if (project.sourceRepo) {
-            tags.push("source");
-            tags.push(project.sourceRepo.private ? "private" : "public");
-          }
-          return {
-            href: `/${locale}/projects/${project.slug}`,
-            title: project.title,
-            summary: project.summary,
-            meta: project.sourceRepo?.fullName,
-            tags,
-            project: tiles[index],
-          };
-        })}
+        items={projects.map((project, index) => ({
+          href: `/${locale}/projects/${project.slug}`,
+          title: project.title,
+          summary: project.summary,
+          meta: project.sourceRepo?.fullName,
+          tags: projectLanguageTags(tiles[index]),
+          project: tiles[index],
+        }))}
       />
     </PageFrame>
   );

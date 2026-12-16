@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ProjectTile, type ProjectTileData } from "@/components/project-tile";
+import { useCollapseMotion } from "@/lib/use-collapse-motion";
 
 export type ArchiveItem = {
   href: string;
@@ -17,6 +18,8 @@ export type ArchiveItem = {
 export type ArchiveFilter = {
   id: string;
   label: string;
+  color?: string;
+  count?: number;
 };
 
 type Labels = {
@@ -25,6 +28,9 @@ type Labels = {
   results: string;
   empty: string;
   noMatch: string;
+  filter?: string;
+  clearFilters?: string;
+  filterGroupLabel?: string;
 };
 
 type Props = {
@@ -49,6 +55,8 @@ export function ArchiveIndex({
 }: Props) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const { ref: drawerRef } = useCollapseMotion<HTMLDivElement>(filtersOpen);
 
   const visibleFilters = useMemo(
     () =>
@@ -66,10 +74,19 @@ export function ArchiveIndex({
       return (
         item.title.toLowerCase().includes(q) ||
         item.summary.toLowerCase().includes(q) ||
-        (item.meta ?? "").toLowerCase().includes(q)
+        (item.meta ?? "").toLowerCase().includes(q) ||
+        item.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
   }, [items, query, active]);
+
+  const activeCount = active !== "all" ? 1 : 0;
+  const hasAnyFilter = activeCount > 0 || Boolean(query.trim());
+
+  function resetAll() {
+    setQuery("");
+    setActive("all");
+  }
 
   if (items.length === 0) {
     return (
@@ -90,36 +107,110 @@ export function ArchiveIndex({
           type="search"
           aria-label={labels.search}
         />
+        {visibleFilters.length > 0 ? (
+          <button
+            type="button"
+            className={`filter-toggle-btn${filtersOpen || activeCount > 0 ? " is-active" : ""}`}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+              <path
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                d="M2 4h12M4.5 8h7M6.5 12h3"
+              />
+            </svg>
+            <span>{labels.filter ?? labels.all}</span>
+            {activeCount > 0 ? (
+              <span className="filter-toggle-badge">{activeCount}</span>
+            ) : null}
+            <span className="chevron" aria-hidden />
+          </button>
+        ) : null}
         <p className="archive-count">
           {formatResults(labels.results, filtered.length)}
         </p>
       </div>
+
       {visibleFilters.length > 0 ? (
-        <div className="archive-filters" role="group" aria-label={labels.all}>
-          <button
-            type="button"
-            className={`archive-chip${active === "all" ? " is-active" : ""}`}
-            aria-pressed={active === "all"}
-            onClick={() => setActive("all")}
-          >
-            {labels.all}
-          </button>
-          {visibleFilters.map((filter) => (
-            <button
-              key={filter.id}
-              type="button"
-              className={`archive-chip${active === filter.id ? " is-active" : ""}`}
-              aria-pressed={active === filter.id}
-              onClick={() => setActive(filter.id)}
-            >
-              {filter.label}
-            </button>
-          ))}
+        <div
+          ref={drawerRef}
+          data-motion=""
+          className={`disclosure filter-drawer${filtersOpen ? " is-open" : ""}`}
+          inert={!filtersOpen}
+        >
+          <div className="disclosure-inner">
+            <div className="filter-drawer-panel">
+              <div className="filter-drawer-head">
+                <span className="filter-drawer-label">
+                  {labels.filterGroupLabel ?? labels.filter ?? labels.all}
+                </span>
+                {hasAnyFilter && labels.clearFilters ? (
+                  <button
+                    type="button"
+                    className="filter-clear-btn"
+                    onClick={resetAll}
+                  >
+                    {labels.clearFilters}
+                  </button>
+                ) : null}
+              </div>
+              <div
+                className="archive-filters"
+                role="group"
+                aria-label={labels.filterGroupLabel ?? labels.all}
+              >
+                <button
+                  type="button"
+                  className={`archive-chip${active === "all" ? " is-active" : ""}`}
+                  aria-pressed={active === "all"}
+                  onClick={() => setActive("all")}
+                >
+                  {labels.all}
+                  <span className="archive-chip-count">{items.length}</span>
+                </button>
+                {visibleFilters.map((filter) => (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    className={`archive-chip${active === filter.id ? " is-active" : ""}`}
+                    aria-pressed={active === filter.id}
+                    onClick={() => setActive(filter.id)}
+                  >
+                    {filter.color ? (
+                      <span
+                        className="project-chip-dot"
+                        style={{ background: filter.color }}
+                        aria-hidden
+                      />
+                    ) : null}
+                    <span>{filter.label}</span>
+                    {typeof filter.count === "number" ? (
+                      <span className="archive-chip-count">{filter.count}</span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       ) : null}
+
       {filtered.length === 0 ? (
         <div className="archive-empty glass">
           <p>{labels.noMatch}</p>
+          {hasAnyFilter && labels.clearFilters ? (
+            <button
+              type="button"
+              className="btn-ghost mt-4 text-sm"
+              onClick={resetAll}
+            >
+              {labels.clearFilters}
+            </button>
+          ) : null}
         </div>
       ) : (
         <ul

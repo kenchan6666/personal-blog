@@ -64,6 +64,8 @@ export default async function ArticlesPage({
           longest: dict.articles.sortLongest,
           related: dict.articles.relatedProject,
           category: dict.articles.category,
+          filter: dict.archive.filter,
+          clearFilters: dict.archive.clearFilters,
         }}
         categoryOptions={categories}
         labels={{

@@ -89,6 +89,9 @@ const zhHant = {
     privateRepo: "私有",
     minutes: "{n} 分鐘",
     words: "{n} 字",
+    filter: "篩選",
+    clearFilters: "清除篩選",
+    stackLabel: "語言與技術棧",
   },
   projects: {
     title: "項目",
@@ -112,6 +115,8 @@ const zhHant = {
     files: "檔案",
     readmeMore: "展開完整 README",
     readmeLess: "收合 README",
+    expandSource: "展開檢視",
+    collapseSource: "收合檢視",
   },
   articles: {
     title: "文章",
@@ -568,6 +573,9 @@ const en = {
     privateRepo: "Private repo",
     minutes: "{n} min",
     words: "{n} words",
+    filter: "Filter",
+    clearFilters: "Reset filters",
+    stackLabel: "Languages & Stack",
   },
   projects: {
     title: "Projects",
@@ -591,6 +599,8 @@ const en = {
     files: "Files",
     readmeMore: "Show full README",
     readmeLess: "Collapse README",
+    expandSource: "Expand view",
+    collapseSource: "Exit expanded",
   },
   articles: {
     title: "Articles",
@@ -1041,6 +1051,9 @@ const zhHans = {
     publicRepo: "公开",
     privateRepo: "私有",
     minutes: "{n} 分钟",
+    filter: "筛选",
+    clearFilters: "清除筛选",
+    stackLabel: "语言与技术栈",
   },
   projects: {
     ...zhHant.projects,
@@ -1063,6 +1076,8 @@ const zhHans = {
     files: "文件",
     readmeMore: "展开完整 README",
     readmeLess: "收起 README",
+    expandSource: "展开视图",
+    collapseSource: "收起视图",
   },
   articles: {
     ...zhHant.articles,

@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { useCollapseMotion } from "@/lib/use-collapse-motion";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { SourceRepo } from "@/lib/api";
@@ -24,6 +31,8 @@ type Props = {
   initial?: PublicSourceOverview | null;
 };
 
+const EXPAND_CLOSE_MS = 200;
+
 function FileIcon({ dir }: { dir: boolean }) {
   return dir ? (
     <svg viewBox="0 0 16 16" className="gh-icon is-dir" aria-hidden>
@@ -42,6 +51,36 @@ function FileIcon({ dir }: { dir: boolean }) {
   );
 }
 
+function ExpandIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9.75 2.25h4v4M13.75 2.25l-4.5 4.5M6.25 13.75h-4v-4M2.25 13.75l4.5-4.5"
+      />
+    </svg>
+  );
+}
+
+function CollapseIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M13.75 6.25h-4v-4M9.75 6.25l4-4M2.25 9.75h4v4M6.25 9.75l-4 4"
+      />
+    </svg>
+  );
+}
+
 export function SourceBrowser({ slug, dict, sourceRepo, initial }: Props) {
   const labels = dict.projects;
   const [overview, setOverview] = useState<PublicSourceOverview | null>(
@@ -55,13 +94,99 @@ export function SourceBrowser({ slug, dict, sourceRepo, initial }: Props) {
   );
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
-  // README leads; the file tree stays folded until the visitor asks for it.
-  const [filesOpen, setFilesOpen] = useState(false);
+  // README leads when present; if a repo has no README, open the file tree right away.
+  const [filesOpen, setFilesOpen] = useState(
+    () => !Boolean(initial?.readme?.content),
+  );
   const [readmeOpen, setReadmeOpen] = useState(false);
+  const [readmeOverflows, setReadmeOverflows] = useState(() =>
+    Boolean(initial?.readme?.content && initial.readme.content.length > 1800),
+  );
+  const [expanded, setExpanded] = useState(false);
+  const [expandedMounted, setExpandedMounted] = useState(false);
+  const [expandedEntered, setExpandedEntered] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
   const skipInitialFetch = useRef(Boolean(initial));
   const readmeRef = useRef<HTMLDivElement>(null);
   const readmeCollapsedHeight = useRef(0);
+  const expandBtnRef = useRef<HTMLButtonElement>(null);
+  const dialogPanelRef = useRef<HTMLDivElement>(null);
   const { ref: filesRef } = useCollapseMotion<HTMLDivElement>(filesOpen);
+
+  const hasReadme = Boolean(overview?.readme.content);
+
+  // Measure actual rendered README height against the collapsed cap (min(70vh, 44rem))
+  // so short/medium READMEs never get faded or clipped without a toggle.
+  useEffect(() => {
+    const el = readmeRef.current;
+    if (!el || !hasReadme) return;
+
+    const measure = () => {
+      const cap = Math.min(window.innerHeight * 0.7, 704);
+      const overflows = el.scrollHeight > cap + 12;
+      setReadmeOverflows((prev) => (prev === overflows ? prev : overflows));
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure, { passive: true });
+    const frame = window.requestAnimationFrame(measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [hasReadme, overview?.readme.content, overview?.ref, blob, dir]);
+
+  // Mount/animate the full-viewport expanded viewer dialog.
+  useEffect(() => {
+    if (expanded) {
+      const frame = window.requestAnimationFrame(() => {
+        setExpandedMounted(true);
+        window.requestAnimationFrame(() => setExpandedEntered(true));
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hideFrame = window.requestAnimationFrame(() =>
+      setExpandedEntered(false),
+    );
+    const timer = window.setTimeout(
+      () => setExpandedMounted(false),
+      reduce ? 0 : EXPAND_CLOSE_MS,
+    );
+    return () => {
+      window.cancelAnimationFrame(hideFrame);
+      window.clearTimeout(timer);
+    };
+  }, [expanded]);
+
+  // Lock page scroll and handle Escape while expanded viewer is open.
+  useEffect(() => {
+    if (!expandedMounted) return;
+    const restoreFocusTo = expandBtnRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.requestAnimationFrame(() => {
+      dialogPanelRef.current?.focus();
+    });
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setExpanded(false);
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusTimer);
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      restoreFocusTo?.focus?.();
+    };
+  }, [expandedMounted]);
 
   // README expands/collapses by animating its real height (measured, then
   // released), instead of jumping between a clipped and a full box.
@@ -119,6 +244,8 @@ export function SourceBrowser({ slug, dict, sourceRepo, initial }: Props) {
       setTree(data.tree);
       setDir("");
       setBlob(null);
+      setReadmeOpen(false);
+      setFilesOpen(!Boolean(data.readme.content));
       if (!ref) setRef(data.ref);
     });
     return () => {
@@ -126,14 +253,16 @@ export function SourceBrowser({ slug, dict, sourceRepo, initial }: Props) {
     };
   }, [slug, ref]);
 
-  async function openDir(path: string) {
+  async function openDir(path: string, options?: { keepBlob?: boolean }) {
     if (!overview) return;
     setBusy(true);
     try {
       const next = await fetchPublicSourceTree(slug, overview.ref, path);
       setDir(path);
       setTree(next);
-      setBlob(null);
+      if (!options?.keepBlob) {
+        setBlob(null);
+      }
     } finally {
       setBusy(false);
     }
@@ -151,15 +280,19 @@ export function SourceBrowser({ slug, dict, sourceRepo, initial }: Props) {
         setDir(parent);
       }
       setBlob(file);
+      setMobileSidebarOpen(false);
       return true;
     } finally {
       setBusy(false);
     }
   }
 
-  async function openEntry(entry: SourceTreeEntry) {
+  async function openEntry(
+    entry: SourceTreeEntry,
+    options?: { keepBlob?: boolean },
+  ) {
     if (entry.type === "dir") {
-      await openDir(entry.path);
+      await openDir(entry.path, options);
       return;
     }
     await openFile(entry.path);
@@ -211,7 +344,9 @@ export function SourceBrowser({ slug, dict, sourceRepo, initial }: Props) {
     .slice(0, 4)
     .map(([name, bytes]) => ({
       name,
-      percent: languageTotal ? Math.max(1, Math.round((bytes / languageTotal) * 100)) : 0,
+      percent: languageTotal
+        ? Math.max(1, Math.round((bytes / languageTotal) * 100))
+        : 0,
     }));
 
   function kindLabel(entry: SourceTreeEntry) {
@@ -219,281 +354,462 @@ export function SourceBrowser({ slug, dict, sourceRepo, initial }: Props) {
     return sourceLanguage(entry.name).label || labels.file;
   }
 
-  return (
-    <section className={`gh-repo${busy ? " gh-busy" : ""}`}>
-      <div className="gh-repo-header">
-        <div>
-          <p className="gh-repo-name">
-            <a href={sourceRepo.htmlUrl} rel="noreferrer" target="_blank">
-              {sourceRepo.owner}
-            </a>
-            <span> / </span>
-            <a href={sourceRepo.htmlUrl} rel="noreferrer" target="_blank">
-              {sourceRepo.name}
-            </a>
-          </p>
-          {sourceRepo.private ? (
-            <span className="status-pill">{labels.privateRepo}</span>
-          ) : (
-            <span className="status-pill">{labels.publicRepo}</span>
-          )}
-          {languageStats.length > 0 ? (
-            <p className="gh-languages">
-              {languageStats.map((item) => (
-                <span key={item.name}>
-                  {item.name} {item.percent}%
-                </span>
-              ))}
-            </p>
-          ) : null}
-        </div>
-        {busy ? <SoftLoader label={labels.sourceLoading} /> : null}
-        <a
-          className="btn-ghost text-sm"
-          href={sourceRepo.htmlUrl}
-          rel="noreferrer"
-          target="_blank"
-        >
-          GitHub
-        </a>
-      </div>
+  const showReadmeToggle = hasReadme && (readmeOverflows || readmeOpen);
+  const readmeClipped = hasReadme && readmeOverflows && !readmeOpen;
 
-      <div className="gh-toolbar">
-        <label className="gh-branch">
-          {labels.branch}
-          <select
-            className="field field-tight field-inline font-mono text-sm"
-            value={overview.ref}
-            onChange={(e) => setRef(e.target.value)}
-          >
-            {overview.branches.map((branch) => (
-              <option key={branch} value={branch}>
-                {branch}
-              </option>
-            ))}
-          </select>
-        </label>
-        <nav className="gh-crumbs" aria-label="breadcrumb">
-          <button type="button" onClick={() => void openDir("")}>
-            {sourceRepo.name}
-          </button>
-          {crumbs.map((part, index) => {
-            const path = crumbs.slice(0, index + 1).join("/");
-            return (
-              <span key={path}>
-                <span className="gh-sep">/</span>
-                <button type="button" onClick={() => void openDir(path)}>
-                  {part}
+  const renderFilesTable = (options?: { compact?: boolean; keepBlob?: boolean }) => (
+    <div
+      className={`gh-files${options?.compact ? " is-compact" : ""}`}
+      tabIndex={0}
+      role="region"
+      aria-label={labels.files}
+    >
+      <table>
+        {!options?.compact ? (
+          <thead>
+            <tr>
+              <th>{labels.fileName}</th>
+              <th className="gh-kind-col">{labels.fileKind}</th>
+            </tr>
+          </thead>
+        ) : null}
+        <tbody key={dir || "/"} className="gh-rows">
+          {options?.compact && hasReadme && !dir ? (
+            <tr>
+              <td>
+                <button
+                  type="button"
+                  className={`gh-file${!blob ? " is-active" : ""}`}
+                  onClick={() => {
+                    setBlob(null);
+                    setMobileSidebarOpen(false);
+                  }}
+                >
+                  <FileIcon dir={false} />
+                  <span>{overview.readme.path || labels.readme}</span>
                 </button>
-              </span>
-            );
-          })}
-        </nav>
-      </div>
+              </td>
+            </tr>
+          ) : null}
+          {dir ? (
+            <tr>
+              <td colSpan={options?.compact ? 1 : 2}>
+                <button
+                  type="button"
+                  className="gh-file"
+                  onClick={() =>
+                    void openDir(parentPath(dir), {
+                      keepBlob: options?.keepBlob,
+                    })
+                  }
+                >
+                  <span className="gh-muted">..</span>
+                </button>
+              </td>
+            </tr>
+          ) : null}
+          {visibleTree
+            .filter(
+              (entry) =>
+                !(
+                  options?.compact &&
+                  hasReadme &&
+                  !dir &&
+                  overview.readme.path &&
+                  entry.path === overview.readme.path
+                ),
+            )
+            .map((entry) => {
+              const isActive = Boolean(blob && blob.path === entry.path);
+              return (
+                <tr key={entry.path}>
+                  <td>
+                    <button
+                      type="button"
+                      className={`gh-file${isActive ? " is-active" : ""}`}
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() =>
+                        void openEntry(entry, { keepBlob: options?.keepBlob })
+                      }
+                    >
+                      <FileIcon dir={entry.type === "dir"} />
+                      <span className="gh-file-name">{entry.name}</span>
+                    </button>
+                  </td>
+                  {!options?.compact ? (
+                    <td className="gh-kind-col">{kindLabel(entry)}</td>
+                  ) : null}
+                </tr>
+              );
+            })}
+        </tbody>
+      </table>
+    </div>
+  );
 
-      {atRoot ? (
-        <div className="gh-box gh-readme">
-          <div className="gh-box-bar">
-            <button
-              type="button"
-              className="font-mono text-sm text-[var(--accent-link)]"
-              onClick={() =>
-                overview.readme.path
-                  ? void openFile(overview.readme.path)
-                  : undefined
-              }
+  const renderBlobView = (inExpanded: boolean) => {
+    if (!blob) return null;
+    return (
+      <div className={`gh-box${inExpanded ? " gh-box-flush" : ""}`}>
+        <div className="gh-box-bar">
+          <span className="font-mono text-sm gh-box-path">{blob.path}</span>
+          <div className="gh-box-actions">
+            {language.label ? (
+              <span className="gh-lang">{language.label}</span>
+            ) : null}
+            <a
+              className="text-sm text-[var(--accent-link)]"
+              href={githubFile}
+              rel="noreferrer"
+              target="_blank"
             >
-              {overview.readme.path || labels.readme}
-            </button>
+              GitHub
+            </a>
+            {!inExpanded || hasReadme ? (
+              <button
+                type="button"
+                className="text-sm text-[var(--accent-link)]"
+                onClick={() => setBlob(null)}
+              >
+                {inExpanded && hasReadme ? labels.readme : labels.backToFiles}
+              </button>
+            ) : null}
           </div>
-          <div
-            id={`readme-${slug}`}
-            ref={readmeRef}
-            className={`gh-box-body gh-readme-body${readmeOpen ? " is-open" : ""}`}
-          >
-            {overview.readme.content ? (
+        </div>
+        {isMarkdownPath(blob.path) ? (
+          <div className="gh-box-body">
+            <GithubMarkdown
+              source={blob.content}
+              repoFullName={sourceRepo.fullName}
+              refName={overview.ref}
+              baseDir={parentPath(blob.path)}
+              onRepoPath={onRepoPath}
+            />
+          </div>
+        ) : (
+          <SourceCode path={blob.path} text={blob.content} />
+        )}
+      </div>
+    );
+  };
+
+  const renderToolbar = (inExpanded: boolean) => (
+    <div className="gh-toolbar">
+      <label className="gh-branch">
+        {labels.branch}
+        <select
+          className="field field-tight field-inline font-mono text-sm"
+          value={overview.ref}
+          onChange={(e) => setRef(e.target.value)}
+        >
+          {overview.branches.map((branch) => (
+            <option key={branch} value={branch}>
+              {branch}
+            </option>
+          ))}
+        </select>
+      </label>
+      {inExpanded ? (
+        <button
+          type="button"
+          className={`btn-ghost text-sm gh-mobile-files-btn${mobileSidebarOpen ? " is-active" : ""}`}
+          aria-expanded={mobileSidebarOpen}
+          onClick={() => setMobileSidebarOpen((v) => !v)}
+        >
+          <FileIcon dir />
+          <span>{labels.files}</span>
+          <span className="gh-files-count">{visibleTree.length}</span>
+        </button>
+      ) : null}
+      <nav className="gh-crumbs" aria-label="breadcrumb">
+        <button type="button" onClick={() => void openDir("")}>
+          {sourceRepo.name}
+        </button>
+        {crumbs.map((part, index) => {
+          const path = crumbs.slice(0, index + 1).join("/");
+          return (
+            <span key={path}>
+              <span className="gh-sep">/</span>
+              <button
+                type="button"
+                onClick={() =>
+                  void openDir(path, { keepBlob: inExpanded })
+                }
+              >
+                {part}
+              </button>
+            </span>
+          );
+        })}
+      </nav>
+    </div>
+  );
+
+  return (
+    <>
+      <section className={`gh-repo${busy ? " gh-busy" : ""}`}>
+        <div className="gh-repo-header">
+          <div>
+            <p className="gh-repo-name">
+              <a href={sourceRepo.htmlUrl} rel="noreferrer" target="_blank">
+                {sourceRepo.owner}
+              </a>
+              <span> / </span>
+              <a href={sourceRepo.htmlUrl} rel="noreferrer" target="_blank">
+                {sourceRepo.name}
+              </a>
+            </p>
+            {sourceRepo.private ? (
+              <span className="status-pill">{labels.privateRepo}</span>
+            ) : (
+              <span className="status-pill">{labels.publicRepo}</span>
+            )}
+            {languageStats.length > 0 ? (
+              <p className="gh-languages">
+                {languageStats.map((item) => (
+                  <span key={item.name}>
+                    {item.name} {item.percent}%
+                  </span>
+                ))}
+              </p>
+            ) : null}
+          </div>
+          <div className="gh-repo-actions">
+            {busy ? <SoftLoader label={labels.sourceLoading} /> : null}
+            <button
+              ref={expandBtnRef}
+              type="button"
+              className="btn-ghost text-sm gh-expand-btn"
+              onClick={() => {
+                setMobileSidebarOpen(false);
+                setExpanded(true);
+              }}
+            >
+              <ExpandIcon />
+              <span>{labels.expandSource}</span>
+            </button>
+            <a
+              className="btn-ghost text-sm"
+              href={sourceRepo.htmlUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              GitHub
+            </a>
+          </div>
+        </div>
+
+        {renderToolbar(false)}
+
+        {atRoot && hasReadme ? (
+          <div className="gh-box gh-readme">
+            <div className="gh-box-bar">
+              <button
+                type="button"
+                className="font-mono text-sm text-[var(--accent-link)]"
+                onClick={() =>
+                  overview.readme.path
+                    ? void openFile(overview.readme.path)
+                    : undefined
+                }
+              >
+                {overview.readme.path || labels.readme}
+              </button>
+            </div>
+            <div
+              id={`readme-${slug}`}
+              ref={readmeRef}
+              className={`gh-box-body gh-readme-body${readmeClipped ? " is-clipped" : ""}${readmeOpen ? " is-open" : ""}`}
+            >
               <GithubMarkdown
                 source={overview.readme.content}
                 repoFullName={sourceRepo.fullName}
                 refName={overview.ref}
                 onRepoPath={onRepoPath}
               />
-            ) : (
-              <p className="text-[var(--text-muted)]">{labels.noReadme}</p>
-            )}
-          </div>
-          {overview.readme.content && overview.readme.content.length > 1800 ? (
-            <button
-              type="button"
-              className="gh-readme-toggle"
-              aria-expanded={readmeOpen}
-              aria-controls={`readme-${slug}`}
-              onClick={toggleReadme}
-            >
-              {readmeOpen ? labels.readmeLess : labels.readmeMore}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {!blob ? (
-        atRoot ? (
-          <div className={`gh-files-disclosure${filesOpen ? " is-open" : ""}`}>
-            <button
-              type="button"
-              className="gh-files-summary"
-              aria-expanded={filesOpen}
-              aria-controls={`files-${slug}`}
-              onClick={() => setFilesOpen((value) => !value)}
-            >
-              <FileIcon dir />
-              <span>{labels.files}</span>
-              <span className="gh-files-count">{visibleTree.length}</span>
-            </button>
-            <div
-              id={`files-${slug}`}
-              ref={filesRef}
-              data-motion=""
-              className={`disclosure${filesOpen ? " is-open" : ""}`}
-              inert={!filesOpen}
-            >
-              <div className="disclosure-inner">
-                <div
-                  className="gh-files"
-                  tabIndex={0}
-                  role="region"
-                  aria-label={labels.files}
-                >
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{labels.fileName}</th>
-                        <th className="gh-kind-col">{labels.fileKind}</th>
-                      </tr>
-                    </thead>
-                    <tbody key={dir || "/"} className="gh-rows">
-                      {dir ? (
-                        <tr>
-                          <td colSpan={2}>
-                            <button
-                              type="button"
-                              className="gh-file"
-                              onClick={() => void openDir(parentPath(dir))}
-                            >
-                              <span className="gh-muted">..</span>
-                            </button>
-                          </td>
-                        </tr>
-                      ) : null}
-                      {visibleTree.map((entry) => (
-                        <tr key={entry.path}>
-                          <td>
-                            <button
-                              type="button"
-                              className="gh-file"
-                              onClick={() => void openEntry(entry)}
-                            >
-                              <FileIcon dir={entry.type === "dir"} />
-                              <span>{entry.name}</span>
-                            </button>
-                          </td>
-                          <td className="gh-kind-col">{kindLabel(entry)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
             </div>
-          </div>
-        ) : (
-          <div
-            className="gh-files"
-            tabIndex={0}
-            role="region"
-            aria-label={labels.files}
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th>{labels.fileName}</th>
-                  <th className="gh-kind-col">{labels.fileKind}</th>
-                </tr>
-              </thead>
-              <tbody key={dir || "/"} className="gh-rows">
-                {dir ? (
-                  <tr>
-                    <td colSpan={2}>
-                      <button
-                        type="button"
-                        className="gh-file"
-                        onClick={() => void openDir(parentPath(dir))}
-                      >
-                        <span className="gh-muted">..</span>
-                      </button>
-                    </td>
-                  </tr>
-                ) : null}
-                {visibleTree.map((entry) => (
-                  <tr key={entry.path}>
-                    <td>
-                      <button
-                        type="button"
-                        className="gh-file"
-                        onClick={() => void openEntry(entry)}
-                      >
-                        <FileIcon dir={entry.type === "dir"} />
-                        <span>{entry.name}</span>
-                      </button>
-                    </td>
-                    <td className="gh-kind-col">{kindLabel(entry)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )
-      ) : (
-        <div className="gh-box">
-          <div className="gh-box-bar">
-            <span className="font-mono text-sm">{blob.path}</span>
-            <div className="gh-box-actions">
-              {language.label ? (
-                <span className="gh-lang">{language.label}</span>
-              ) : null}
-              <a
-                className="text-sm text-[var(--accent-link)]"
-                href={githubFile}
-                rel="noreferrer"
-                target="_blank"
-              >
-                GitHub
-              </a>
+            {showReadmeToggle ? (
               <button
                 type="button"
-                className="text-sm text-[var(--accent-link)]"
-                onClick={() => setBlob(null)}
+                className="gh-readme-toggle"
+                aria-expanded={readmeOpen}
+                aria-controls={`readme-${slug}`}
+                onClick={toggleReadme}
               >
-                {labels.backToFiles}
+                {readmeOpen ? labels.readmeLess : labels.readmeMore}
               </button>
-            </div>
+            ) : null}
           </div>
-          {isMarkdownPath(blob.path) ? (
-            <div className="gh-box-body">
-              <GithubMarkdown
-                source={blob.content}
-                repoFullName={sourceRepo.fullName}
-                refName={overview.ref}
-                baseDir={parentPath(blob.path)}
-                onRepoPath={onRepoPath}
-              />
-            </div>
-          ) : (
-            <SourceCode path={blob.path} text={blob.content} />
-          )}
-        </div>
-      )}
+        ) : null}
 
-    </section>
+        {!blob ? (
+          atRoot && hasReadme ? (
+            <div className={`gh-files-disclosure${filesOpen ? " is-open" : ""}`}>
+              <button
+                type="button"
+                className="gh-files-summary"
+                aria-expanded={filesOpen}
+                aria-controls={`files-${slug}`}
+                onClick={() => setFilesOpen((value) => !value)}
+              >
+                <FileIcon dir />
+                <span>{labels.files}</span>
+                <span className="gh-files-count">{visibleTree.length}</span>
+              </button>
+              <div
+                id={`files-${slug}`}
+                ref={filesRef}
+                data-motion=""
+                className={`disclosure${filesOpen ? " is-open" : ""}`}
+                inert={!filesOpen}
+              >
+                <div className="disclosure-inner">{renderFilesTable()}</div>
+              </div>
+            </div>
+          ) : visibleTree.length > 0 || dir ? (
+            renderFilesTable()
+          ) : (
+            <div className="gh-box">
+              <div className="gh-box-body">
+                <p className="text-[var(--text-muted)]">{labels.noReadme}</p>
+              </div>
+            </div>
+          )
+        ) : (
+          renderBlobView(false)
+        )}
+      </section>
+
+      {expandedMounted && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className={`gh-expanded-root${expandedEntered ? " is-open" : ""}`}
+              role="presentation"
+            >
+              <button
+                type="button"
+                className="gh-expanded-scrim"
+                aria-label={labels.collapseSource}
+                onClick={() => setExpanded(false)}
+              />
+              <div
+                ref={dialogPanelRef}
+                className={`gh-expanded-panel${busy ? " gh-busy" : ""}`}
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${sourceRepo.owner} / ${sourceRepo.name}`}
+                tabIndex={-1}
+              >
+                <header className="gh-expanded-header">
+                  <div className="gh-expanded-title">
+                    <p className="gh-repo-name">
+                      <a
+                        href={sourceRepo.htmlUrl}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        {sourceRepo.owner}
+                      </a>
+                      <span> / </span>
+                      <a
+                        href={sourceRepo.htmlUrl}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        {sourceRepo.name}
+                      </a>
+                    </p>
+                    {sourceRepo.private ? (
+                      <span className="status-pill">{labels.privateRepo}</span>
+                    ) : (
+                      <span className="status-pill">{labels.publicRepo}</span>
+                    )}
+                    {languageStats.length > 0 ? (
+                      <p className="gh-languages">
+                        {languageStats.map((item) => (
+                          <span key={item.name}>
+                            {item.name} {item.percent}%
+                          </span>
+                        ))}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="gh-repo-actions">
+                    {busy ? <SoftLoader label={labels.sourceLoading} /> : null}
+                    <a
+                      className="btn-ghost text-sm"
+                      href={sourceRepo.htmlUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      GitHub
+                    </a>
+                    <button
+                      type="button"
+                      className="btn-ghost text-sm gh-expand-btn"
+                      onClick={() => setExpanded(false)}
+                    >
+                      <CollapseIcon />
+                      <span>{labels.collapseSource}</span>
+                    </button>
+                  </div>
+                </header>
+
+                <div className="gh-expanded-subbar">{renderToolbar(true)}</div>
+
+                <div className="gh-expanded-split">
+                  <aside
+                    className={`gh-expanded-sidebar${mobileSidebarOpen ? " is-open" : ""}`}
+                    aria-label={labels.files}
+                  >
+                    {renderFilesTable({ compact: true, keepBlob: true })}
+                  </aside>
+                  <div className="gh-expanded-main">
+                    {blob ? (
+                      renderBlobView(true)
+                    ) : hasReadme && !dir ? (
+                      <div className="gh-box gh-box-flush gh-readme">
+                        <div className="gh-box-bar">
+                          <button
+                            type="button"
+                            className="font-mono text-sm text-[var(--accent-link)]"
+                            onClick={() =>
+                              overview.readme.path
+                                ? void openFile(overview.readme.path)
+                                : undefined
+                            }
+                          >
+                            {overview.readme.path || labels.readme}
+                          </button>
+                        </div>
+                        <div className="gh-box-body">
+                          <GithubMarkdown
+                            source={overview.readme.content}
+                            repoFullName={sourceRepo.fullName}
+                            refName={overview.ref}
+                            onRepoPath={onRepoPath}
+                          />
+                        </div>
+                      </div>
+                    ) : visibleTree.length > 0 || dir ? (
+                      renderFilesTable()
+                    ) : (
+                      <div className="gh-box gh-box-flush">
+                        <div className="gh-box-body">
+                          <p className="text-[var(--text-muted)]">
+                            {labels.noReadme}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
+
