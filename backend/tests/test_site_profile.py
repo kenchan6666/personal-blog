@@ -223,3 +223,20 @@ async def test_owner_can_save_and_resolve_now_items(client, mailer, settings):
     assert partial.status_code == 200
     assert len(partial.json()["nowItems"]) == 2
 
+    # Explicitly sending an empty nowItems list clears all entries and updatedAt.
+    cleared = await client.put(
+        "/api/owner/site",
+        json={"nowItems": []},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["nowItems"] == []
+    assert cleared.json()["nowUpdatedAt"] == ""
+
+    public_after_clear = await client.get(
+        "/api/public/site", params={"locale": "zh-Hant"}
+    )
+    assert public_after_clear.status_code == 200
+    assert public_after_clear.json()["now"]["items"] == []
+    assert public_after_clear.json()["now"]["updatedAt"] == ""
+

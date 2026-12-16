@@ -164,3 +164,126 @@ async def test_keeps_markdown_images_and_code(client, mailer, settings):
     assert "/api/public/media/content/abc.jpg" in payload["en"]
     assert "print('繁體')" in payload["zh-Hans"]
     assert "print('繁體')" in payload["en"]
+
+
+@pytest.mark.asyncio
+async def test_uniapi_translator_succeeds_and_preserves_placeholders():
+    import httpx
+    from types import SimpleNamespace
+    from app.translate import (
+        FallbackTranslator,
+        GoogleGtxTranslator,
+        UniApiTranslator,
+        build_translator,
+        fill_localized_detail,
+    )
+
+    seen_models: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        body = json.loads(request.content.decode("utf-8"))
+        seen_models.append(body["model"])
+        text = body["messages"][1]["content"]
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": text.replace("封面", "Cover")
+                        }
+                    }
+                ]
+            },
+        )
+
+    primary = UniApiTranslator(
+        api_key="test-key",
+        api_base="https://api.uniapi.io",
+        model="deepseek-v4-flash-0731",
+        transport=httpx.MockTransport(handler),
+    )
+
+    class NeverUsedFallback:
+        async def translate(self, text: str, *, source: str, target: str) -> str:
+            raise AssertionError("fallback should not be called when AI succeeds")
+
+    translator = FallbackTranslator(primary=primary, fallback=NeverUsedFallback())
+    source = "封面\n\n![alt](</api/public/media/content/abc.jpg>)"
+    result = await fill_localized_detail(
+        {"zh-Hant": source, "zh-Hans": "", "en": ""},
+        translator=translator,
+    )
+    assert result.engine == "ai"
+    assert result.warnings == []
+    assert seen_models == ["deepseek-v4-flash-0731"]
+    assert "Cover" in result.filled["en"]
+    assert "/api/public/media/content/abc.jpg" in result.filled["en"]
+
+    # build_translator returns FallbackTranslator when uni_api_key is configured, else GoogleGtxTranslator
+    with_key = build_translator(
+        SimpleNamespace(
+            uni_api_key="sk-key",
+            uni_api_base="https://api.uniapi.io",
+            public_agent_model="deepseek-v4-flash-0731",
+        )
+    )
+    assert isinstance(with_key, FallbackTranslator)
+    assert isinstance(with_key.primary, UniApiTranslator)
+    assert isinstance(with_key.fallback, GoogleGtxTranslator)
+
+    without_key = build_translator(
+        SimpleNamespace(
+            uni_api_key="",
+            uni_api_base="https://api.uniapi.io",
+            public_agent_model="deepseek-v4-flash-0731",
+        )
+    )
+    assert isinstance(without_key, GoogleGtxTranslator)
+
+
+@pytest.mark.asyncio
+async def test_fallback_translator_recovers_on_ai_error_or_corrupted_placeholder():
+    import httpx
+    from app.translate import (
+        FallbackTranslator,
+        ScriptedTranslator,
+        UniApiTranslator,
+        fill_localized_detail,
+    )
+
+    # Case 1: AI returns HTTP 503 -> falls back cleanly
+    failing_ai = UniApiTranslator(
+        api_key="test-key",
+        transport=httpx.MockTransport(lambda req: httpx.Response(503, text="unavailable")),
+    )
+    res_503 = await fill_localized_detail(
+        {"zh-Hant": "太鼓", "zh-Hans": "", "en": ""},
+        translator=FallbackTranslator(primary=failing_ai, fallback=ScriptedTranslator()),
+    )
+    assert res_503.engine == "fallback"
+    assert res_503.warnings == []
+    assert res_503.filled["en"] == "en:太鼓"
+
+    # Case 2: AI drops shielded @@0@@ placeholder -> placeholder check trips -> falls back cleanly
+    corrupting_ai = UniApiTranslator(
+        api_key="test-key",
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": "Dropped placeholder"}}]},
+            )
+        ),
+    )
+    source = "封面 `code_here`"
+    res_corrupt = await fill_localized_detail(
+        {"zh-Hant": source, "zh-Hans": "", "en": ""},
+        translator=FallbackTranslator(
+            primary=corrupting_ai, fallback=ScriptedTranslator()
+        ),
+    )
+    assert res_corrupt.engine == "fallback"
+    assert res_corrupt.warnings == []
+    assert "`code_here`" in res_corrupt.filled["en"]
