@@ -86,6 +86,13 @@ class LinkItem(BaseModel):
     order: int = 0
 
 
+class NowItem(BaseModel):
+    label: dict[str, str] = Field(default_factory=empty_localized)
+    text: dict[str, str] = Field(default_factory=empty_localized)
+    note: dict[str, str] = Field(default_factory=empty_localized)
+    order: int = 0
+
+
 class SiteProfile(Document):
     brand: dict[str, str] = Field(default_factory=empty_localized)
     hero_headline: dict[str, str] = Field(default_factory=empty_localized)
@@ -97,6 +104,8 @@ class SiteProfile(Document):
     experience: dict[str, str] = Field(default_factory=empty_localized)
     public_email: str = ""
     links: list[LinkItem] = Field(default_factory=list)
+    now_items: list[NowItem] = Field(default_factory=list)
+    now_updated_at: str = ""
     avatar_filename: str = ""
     hero_visual_filename: str = ""
     hero_visual_pos_x: float = 50
@@ -134,6 +143,21 @@ class SiteProfile(Document):
 
     def resolve(self, locale: str) -> dict[str, Any]:
         links = sorted(self.links, key=lambda item: item.order)
+        now_items = sorted(self.now_items, key=lambda item: item.order)
+        resolved_now: list[dict[str, Any]] = []
+        for item in now_items:
+            label = pick_localized(item.label, locale).strip()
+            text = pick_localized(item.text, locale).strip()
+            note = pick_localized(item.note, locale).strip()
+            if label or text:
+                resolved_now.append(
+                    {
+                        "label": label,
+                        "text": text,
+                        "note": note,
+                        "order": item.order,
+                    }
+                )
         return {
             "brand": pick_localized(self.brand, locale),
             "hero": {
@@ -157,6 +181,10 @@ class SiteProfile(Document):
                     }
                     for link in links
                 ],
+            },
+            "now": {
+                "updatedAt": self.now_updated_at,
+                "items": resolved_now,
             },
             "pages": {
                 "articlesLead": pick_localized(self.articles_lead, locale),
@@ -186,6 +214,8 @@ class SiteProfile(Document):
             "aboutLead": self.about_lead,
             "aboutEmpty": self.about_empty,
             "links": [link.model_dump() for link in self.links],
+            "nowItems": [item.model_dump() for item in self.now_items],
+            "nowUpdatedAt": self.now_updated_at,
         }
 
 

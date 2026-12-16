@@ -78,6 +78,9 @@ export async function pageMetadata({
     alternates: {
       canonical: url,
       languages,
+      types: {
+        "application/rss+xml": `${origin}/rss.xml?locale=${locale}`,
+      },
     },
     openGraph: {
       title: fullTitle,

@@ -19,6 +19,7 @@ export function SiteFooter({ locale, dict, showResume = true }: Props) {
             <Link href={`/${locale}/resume`}>{dict.nav.resume}</Link>
           ) : null}
           <Link href={`/${locale}/search`}>{dict.nav.search}</Link>
+          <a href={`/rss.xml?locale=${locale}`}>RSS</a>
         </nav>
       </div>
     </footer>

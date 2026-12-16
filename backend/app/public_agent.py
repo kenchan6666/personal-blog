@@ -569,6 +569,9 @@ async def _public_context(
     }
     if current_page is not None:
         payload["currentPage"] = current_page
+    now_block = site.get("now")
+    if isinstance(now_block, dict) and now_block.get("items"):
+        payload["now"] = now_block
     return json.dumps(payload, ensure_ascii=False)
 
 
