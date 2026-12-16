@@ -12,7 +12,7 @@ from typing import Any, Literal
 import httpx
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.github import GitHubBrowseError, GitHubClient
 from app.models import AboutModule, Article, Journal, Project, Resume, SiteProfile
@@ -93,9 +93,12 @@ class PublicGuideMessage(BaseModel):
 
 
 class PublicGuideRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     question: str = Field(min_length=1, max_length=400)
     locale: Literal["zh-Hant", "zh-Hans", "en"] = "zh-Hant"
     history: list[PublicGuideMessage] = Field(default_factory=list, max_length=6)
+    page_path: str = Field(default="", alias="pagePath", max_length=200)
 
 
 PUBLIC_GUIDE_MIN_OUTPUT_TOKENS = 4096
@@ -229,9 +232,77 @@ def _subject_hash(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()[:24]
 
 
-def _is_portfolio_question(question: str, projects: list[Project]) -> bool:
+_DEICTIC_HINTS = (
+    "這篇",
+    "这篇",
+    "這個",
+    "这个",
+    "這份",
+    "这份",
+    "這裡",
+    "这里",
+    "這頁",
+    "这页",
+    "總結",
+    "总结",
+    "重點",
+    "重点",
+    "this",
+    "page",
+    "post",
+    "summary",
+    "summarize",
+    "summarise",
+    "tl;dr",
+    "tldr",
+    "resume",
+    "cv",
+    "履歷",
+    "履历",
+    "簡歷",
+    "简历",
+)
+_SAFE_SLUG_RE = re.compile(r"^[a-zA-Z0-9._-]{1,120}$")
+_VALID_LOCALES = {"zh-Hant", "zh-Hans", "en"}
+_VALID_SECTIONS = {"projects", "articles", "journals", "resume", "about"}
+
+
+def _parse_page_path(path: str) -> tuple[str, str] | None:
+    raw = (path or "").strip()
+    if not raw.startswith("/") or raw.startswith("//"):
+        return None
+    clean = raw.split("?", 1)[0].split("#", 1)[0]
+    parts = [segment for segment in clean.split("/") if segment]
+    if any(segment in {".", ".."} for segment in parts):
+        return None
+    if parts and parts[0] in _VALID_LOCALES:
+        parts = parts[1:]
+    if not parts:
+        return None
+    section = parts[0]
+    if section not in _VALID_SECTIONS:
+        return None
+    if section == "about":
+        return ("about", "")
+    if len(parts) < 2:
+        return (section, "")
+    slug = parts[-1]
+    if not _SAFE_SLUG_RE.fullmatch(slug):
+        return None
+    return (section, slug)
+
+
+def _is_portfolio_question(
+    question: str,
+    projects: list[Project],
+    page_path: str = "",
+) -> bool:
     lowered = question.casefold()
     if any(hint in lowered for hint in _TOPIC_HINTS):
+        return True
+    if _parse_page_path(page_path) is not None and any(
+        hint in lowered for hint in _DEICTIC_HINTS
+    ):
         return True
     return any(
         project.slug.casefold() in lowered
@@ -316,6 +387,7 @@ async def _public_context(
     locale: str,
     projects: list[Project],
     query_text: str,
+    page_path: str = "",
 ) -> str:
     sites = await current_store().find_all(SiteProfile)
     site = sites[0].resolve(locale) if sites else {}
@@ -327,6 +399,14 @@ async def _public_context(
     about.sort(key=lambda item: (item.order, item.slug))
     articles.sort(key=lambda item: (item.order, item.slug))
     journals.sort(key=lambda item: (item.order, item.slug))
+
+    parsed_page = _parse_page_path(page_path)
+    active_project: Project | None = None
+    if parsed_page and parsed_page[0] == "projects" and parsed_page[1]:
+        active_project = next(
+            (p for p in projects if p.slug.casefold() == parsed_page[1].casefold()),
+            None,
+        )
 
     lowered_query = query_text.casefold()
     detailed = any(
@@ -355,6 +435,8 @@ async def _public_context(
             if title.strip()
         )
     ]
+    if active_project is not None and active_project not in matched_projects:
+        matched_projects = [active_project, *matched_projects]
     readme_targets = matched_projects[:2]
     if detailed and not readme_targets:
         readme_targets = projects[:2]
@@ -399,7 +481,63 @@ async def _public_context(
     profile = dict(site.get("profile") or {})
     profile.pop("avatarUrl", None)
 
-    payload = {
+    current_page: dict[str, Any] | None = None
+    if active_project is not None:
+        resolved = active_project.resolve(locale)
+        current_page = {
+            "section": "project",
+            "title": resolved["title"],
+            "url": f"/{locale}/projects/{active_project.slug}",
+        }
+    elif parsed_page and parsed_page[0] == "articles" and parsed_page[1]:
+        active_article = next(
+            (a for a in articles if a.slug.casefold() == parsed_page[1].casefold()),
+            None,
+        )
+        if active_article is not None:
+            resolved = active_article.resolve(locale)
+            current_page = {
+                "section": "article",
+                "title": resolved["title"],
+                "summary": resolved["summary"],
+                "body": str(resolved["body"])[:3500],
+                "url": f"/{locale}/articles/{active_article.slug}",
+            }
+    elif parsed_page and parsed_page[0] == "journals" and parsed_page[1]:
+        active_journal = next(
+            (j for j in journals if j.slug.casefold() == parsed_page[1].casefold()),
+            None,
+        )
+        if active_journal is not None:
+            resolved = active_journal.resolve(locale)
+            current_page = {
+                "section": "journal",
+                "title": resolved["title"],
+                "summary": resolved["summary"],
+                "body": str(resolved["body"])[:2500],
+                "url": f"/{locale}/journals/{active_journal.slug}",
+            }
+    elif parsed_page and parsed_page[0] == "resume":
+        active_resume = (
+            next(
+                (r for r in resumes if r.slug.casefold() == parsed_page[1].casefold()),
+                None,
+            )
+            if parsed_page[1]
+            else (resumes[0] if resumes else None)
+        )
+        if active_resume is not None:
+            current_page = {
+                "section": "resume",
+                "title": active_resume.title or active_resume.header.name or active_resume.slug,
+                "url": f"/{locale}/resume/{active_resume.slug}",
+                "summary": active_resume.summary[:6],
+                "skills": active_resume.skills[:16],
+            }
+    elif parsed_page and parsed_page[0] == "about":
+        current_page = {"section": "about", "url": f"/{locale}/about"}
+
+    payload: dict[str, Any] = {
         "profile": profile,
         "about": about_rows,
         "resumes": [
@@ -429,6 +567,8 @@ async def _public_context(
             for item in journals[:20]
         ],
     }
+    if current_page is not None:
+        payload["currentPage"] = current_page
     return json.dumps(payload, ensure_ascii=False)
 
 
@@ -502,7 +642,7 @@ def register_public_agent_routes(app: FastAPI) -> None:
         question = body.question.strip()
         ip_hash = await _enforce_rate_limits(app, request)
         projects = await current_store().find(Project, status="published")
-        if not _is_portfolio_question(question, projects):
+        if not _is_portfolio_question(question, projects, page_path=body.page_path):
             return _canned_stream(_off_topic(body.locale))
         if not settings.uni_api_key.strip():
             raise HTTPException(
@@ -518,6 +658,7 @@ def register_public_agent_routes(app: FastAPI) -> None:
             body.locale,
             projects,
             query_text,
+            page_path=body.page_path,
         )
         redis = app.state.redis
         lock_key = f"public-agent:active:{ip_hash}"

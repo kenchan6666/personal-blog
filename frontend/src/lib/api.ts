@@ -296,9 +296,11 @@ export async function streamPublicGuide(
   question: string,
   history: PublicGuideMessage[],
   onDelta: (text: string) => void,
+  options?: { pagePath?: string; signal?: AbortSignal },
 ): Promise<string> {
   const response = await apiFetch(`${API_BASE}/api/public/guide/chat`, {
     method: "POST",
+    signal: options?.signal,
     headers: {
       "Content-Type": "application/json",
       "X-Visitor-ID": publicGuideVisitorId(),
@@ -307,6 +309,7 @@ export async function streamPublicGuide(
       locale,
       question,
       history: history.slice(-6),
+      ...(options?.pagePath ? { pagePath: options.pagePath } : {}),
     }),
   });
   if (!response.ok || !response.body) {

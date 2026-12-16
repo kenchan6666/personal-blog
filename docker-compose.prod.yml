@@ -119,7 +119,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./deployment/nginx/proxy.inc:/etc/nginx/portfolio/proxy.inc:ro
+      - ./deployment/nginx:/etc/nginx/portfolio:ro
       - ./deployment/nginx-runtime:/etc/nginx/conf.d
       - certbot_www:/var/www/certbot
       - certbot_certs:/etc/letsencrypt:ro
