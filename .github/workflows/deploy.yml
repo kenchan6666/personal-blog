@@ -16,8 +16,13 @@ env:
   PULL_SA: personalblog-ar-pull@project-9d21d8d1-183d-4306-8c3.iam.gserviceaccount.com
 
 jobs:
+  verify:
+    name: Verify tests and lint
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build and push ${{ matrix.service }}
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

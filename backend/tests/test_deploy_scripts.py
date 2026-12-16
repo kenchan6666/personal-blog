@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,8 @@ def test_start_sh_help_exits_cleanly() -> None:
 def test_start_ps1_parses() -> None:
     script = DEPLOY / "start.ps1"
     assert script.is_file()
+    if shutil.which("powershell") is None:
+        pytest.skip("powershell is not installed")
     quoted = str(script).replace("'", "''")
     result = subprocess.run(
         [
@@ -82,6 +85,8 @@ def test_start_ps1_parses() -> None:
 def test_prod_compose_file_parses() -> None:
     if shutil.which("docker") is None:
         pytest.skip("docker is not installed")
+    env = dict(os.environ)
+    env["DEPLOY_ENV_FILE"] = str(DEPLOY / "env.example")
     result = subprocess.run(
         [
             "docker",
@@ -97,6 +102,7 @@ def test_prod_compose_file_parses() -> None:
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=env,
     )
     assert result.returncode == 0, result.stderr
     assert "agent:" in (result.stdout or "")
