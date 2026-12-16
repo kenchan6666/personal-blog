@@ -351,7 +351,7 @@ export function PostArchive({
       ) : sort === "longest" ? (
         <ul className="post-list">
           {ranked.map((post) => (
-            <PostRow key={post.href} post={post} labels={labels} />
+            <PostRow key={post.href} post={post} labels={labels} headingLevel="h2" />
           ))}
         </ul>
       ) : (
@@ -369,7 +369,7 @@ export function PostArchive({
                 </h3>
                 <ul className="post-list">
                   {month.posts.map((post) => (
-                    <PostRow key={post.href} post={post} labels={labels} />
+                    <PostRow key={post.href} post={post} labels={labels} headingLevel="h4" />
                   ))}
                 </ul>
               </section>
@@ -384,10 +384,13 @@ export function PostArchive({
 function PostRow({
   post,
   labels,
+  headingLevel = "h4",
 }: {
   post: TimelinePost;
   labels: Labels;
+  headingLevel?: "h2" | "h4";
 }) {
+  const Heading = headingLevel;
   return (
     <li>
       <Link href={post.href} className="post-item">
@@ -395,7 +398,7 @@ function PostRow({
           {formatCompactDate(post.publishedAt)}
         </time>
         <div className="post-item-copy">
-          <h4 className="post-item-title display-font">{post.title}</h4>
+          <Heading className="post-item-title display-font">{post.title}</Heading>
           <p className="post-item-meta">
             {formatCount(labels.minutes, post.readingMinutes)}
             {" · "}

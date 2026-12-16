@@ -43,7 +43,11 @@ export function NowLedger({ now, eyebrow, locale, compact = false }: Props) {
             <span className="now-ledger-dot" aria-hidden="true" />
             <span className="now-ledger-eyebrow">{eyebrow}</span>
           </div>
-          {updated ? <time className="now-ledger-date">{updated}</time> : null}
+          {updated ? (
+            <time className="now-ledger-date" dateTime={now?.updatedAt || undefined}>
+              {updated}
+            </time>
+          ) : null}
         </div>
         <dl className="now-ledger-list">
           {items.map((item, idx) => (

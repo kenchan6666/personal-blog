@@ -125,82 +125,102 @@ html[data-theme="dark"] {
 @property --bg-deep {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f3f0fa;
+  initial-value: #f5f5f7;
 }
 @property --bg-mid {
   syntax: "<color>";
   inherits: true;
-  initial-value: #eef4ff;
+  initial-value: #f5f5f7;
 }
 @property --bg-end {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f8f2f6;
+  initial-value: #f5f5f7;
+}
+@property --surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
 }
 @property --glass {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.46);
+  initial-value: #ffffff;
 }
 @property --glass-tint {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.28);
+  initial-value: #ffffff;
 }
 @property --glass-border {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.78);
+  initial-value: rgba(0, 0, 0, 0.08);
 }
 @property --glass-highlight {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.95);
+  initial-value: rgba(255, 255, 255, 0.9);
 }
 @property --hairline {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(90, 70, 140, 0.12);
+  initial-value: rgba(0, 0, 0, 0.08);
 }
 @property --field-bg {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.55);
+  initial-value: #ffffff;
 }
 @property --code-bg {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(28, 22, 48, 0.05);
+  initial-value: rgba(0, 0, 0, 0.04);
 }
 @property --text-primary {
   syntax: "<color>";
   inherits: true;
-  initial-value: #1a1630;
+  initial-value: #1d1d1f;
 }
 @property --text-muted {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(26, 22, 48, 0.62);
+  initial-value: #6e6e73;
+}
+@property --text-faint {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6e6e73;
+}
+@property --accent-cta {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0071e3;
 }
 @property --accent-link {
   syntax: "<color>";
   inherits: true;
-  initial-value: #5b4cdb;
+  initial-value: #0066cc;
+}
+@property --accent-taiko {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d9342b;
 }
 @property --chrome-fill {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.82);
+  initial-value: rgba(251, 251, 253, 0.82);
 }
 @property --panel-fill {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.42);
+  initial-value: rgba(0, 0, 0, 0.03);
 }
 @property --panel-fill-strong {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.72);
+  initial-value: rgba(0, 0, 0, 0.06);
 }
 @property --solid {
   syntax: "<color>";
@@ -210,27 +230,27 @@ html[data-theme="dark"] {
 @property --shadow {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(90, 70, 140, 0.06);
+  initial-value: rgba(0, 0, 0, 0.06);
 }
 @property --scrim {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(243, 240, 250, 0.45);
+  initial-value: rgba(0, 0, 0, 0.18);
 }
 @property --sidebar-fill-start {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.92);
+  initial-value: rgba(251, 251, 253, 0.86);
 }
 @property --sidebar-fill-end {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(248, 246, 255, 0.88);
+  initial-value: rgba(251, 251, 253, 0.86);
 }
 @property --mermaid-fill {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgba(255, 255, 255, 0.58);
+  initial-value: #ffffff;
 }
 
 html.theme-switching {
@@ -238,6 +258,7 @@ html.theme-switching {
     --bg-deep 420ms ease,
     --bg-mid 420ms ease,
     --bg-end 420ms ease,
+    --surface 420ms ease,
     --glass 420ms ease,
     --glass-tint 420ms ease,
     --glass-border 380ms ease,
@@ -247,7 +268,10 @@ html.theme-switching {
     --code-bg 380ms ease,
     --text-primary 380ms ease,
     --text-muted 380ms ease,
+    --text-faint 380ms ease,
+    --accent-cta 380ms ease,
     --accent-link 380ms ease,
+    --accent-taiko 380ms ease,
     --chrome-fill 420ms ease,
     --panel-fill 380ms ease,
     --panel-fill-strong 380ms ease,
@@ -497,7 +521,7 @@ a:visited {
 
 .public-guide-welcome {
   margin: auto 0;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 0.84rem;
   line-height: 1.65;
 }
@@ -2684,7 +2708,7 @@ html.is-locale-hold .article-page {
 .archive-chip.is-active {
   border-color: var(--accent-link);
   color: var(--accent-link);
-  background: rgba(91, 76, 219, 0.08);
+  background: color-mix(in srgb, var(--accent-link) 10%, transparent);
 }
 
 .archive-empty {
@@ -3245,9 +3269,9 @@ body > div[id^="dmermaid-"] {
 
 .reading-progress {
   position: fixed;
-  top: 0;
+  top: calc(var(--nav-height) + env(safe-area-inset-top));
   left: 0;
-  z-index: 40;
+  z-index: 61;
   height: 2px;
   width: 100%;
   transform-origin: left center;
@@ -7984,11 +8008,18 @@ html.is-guide-locked body {
 
 /* --- Now hairline ledger (Scheme A) & restrained share actions ---------- */
 .now-ledger-section {
-  padding-top: 0;
+  padding: 2.75rem 0 3rem;
+}
+
+@media (min-width: 900px) {
+  .now-ledger-section {
+    padding: 3.5rem 0 4rem;
+  }
 }
 
 .now-ledger.is-compact {
-  margin-bottom: 2.25rem;
+  margin-top: 1.75rem;
+  margin-bottom: 2.5rem;
 }
 
 .now-ledger-head {
@@ -7996,35 +8027,35 @@ html.is-guide-locked body {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding-bottom: 0.75rem;
+  padding-bottom: 1rem;
   border-bottom: 1px solid var(--hairline);
 }
 
 .now-ledger-title {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 
 .now-ledger-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   background: var(--accent-taiko);
   flex: 0 0 auto;
 }
 
 .now-ledger-eyebrow {
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-primary);
 }
 
 .now-ledger-date {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -8036,8 +8067,9 @@ html.is-guide-locked body {
 .now-ledger-row {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.85rem 0;
+  gap: 0.3rem;
+  padding: 1.1rem 0.45rem;
+  margin: 0 -0.45rem;
   border-bottom: 1px solid var(--hairline);
   transition: background 180ms var(--ease-apple);
 }
@@ -8055,32 +8087,51 @@ html.is-guide-locked body {
 }
 
 .now-ledger-key {
-  font-size: 0.78rem;
+  font-size: 0.84rem;
+  font-weight: 500;
   color: var(--text-muted);
   flex: 0 0 auto;
 }
 
 @media (min-width: 640px) {
   .now-ledger-key {
-    width: 4.5rem;
+    width: 5.5rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .now-ledger-key {
+    width: 7rem;
   }
 }
 
 .now-ledger-value {
   margin: 0;
   flex: 1 1 auto;
-  font-size: 0.94rem;
+  font-size: 0.98rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-primary);
 }
 
 .now-ledger-note {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+}
+
+@media (min-width: 640px) {
+  .now-ledger-note {
+    max-width: 24rem;
+    text-align: right;
+  }
+}
+
+html[data-theme="dark"] .now-ledger-date,
+html[data-theme="dark"] .now-ledger-note {
+  color: #b4b4ba;
 }
 
 .share-actions {
@@ -8448,5 +8499,79 @@ html.is-guide-locked body {
   .icon-btn:active,
   .archive-chip:active {
     transform: none !important;
+  }
+}
+
+/* --- Impeccable audit & layout polish (a11y, focus, lists, resume) ------ */
+::selection {
+  background: color-mix(in srgb, var(--accent-cta) 20%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-link);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 120;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--text-primary);
+  color: var(--bg-deep);
+  font-size: 0.85rem;
+  font-weight: 600;
+  transform: translateY(-160%);
+  transition: transform 150ms ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+.home-section-head-copy {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.home-writing .post-list {
+  gap: 0;
+}
+
+.post-archive .post-list {
+  border-top: 0;
+}
+
+.journal-row:hover .post-row-title,
+.journal-row:focus-visible .post-row-title {
+  color: var(--accent-link);
+}
+
+.resume-bullets {
+  list-style: disc;
+}
+
+.resume-public .resume-bullets li::marker {
+  color: var(--text-muted);
+}
+
+html[data-theme="dark"] .resume-meta,
+html[data-theme="dark"] .resume-contact {
+  color: #b4b4ba;
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .share-action-btn,
+  .article-related {
+    min-height: 44px;
+    padding-inline: 0.9rem;
+  }
+
+  .article-toc-mobile a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

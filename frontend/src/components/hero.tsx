@@ -32,9 +32,9 @@ export function Hero({
     <section className="home-hero">
       <div className="home-wrap home-hero-grid">
         <div className="hero-copy">
-          <p className="home-hero-name">{content.brand}</p>
+          <h1 className="home-hero-name">{content.brand}</h1>
           {content.headline ? (
-            <h1 className="home-hero-headline">{content.headline}</h1>
+            <p className="home-hero-headline">{content.headline}</p>
           ) : null}
           {content.support ? (
             <p className="home-hero-support">{content.support}</p>
