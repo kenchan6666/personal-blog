@@ -1,0 +1,94 @@
+name: Sync UniAPI config
+
+on:
+  workflow_dispatch:
+    inputs:
+      public_agent_model:
+        description: "PUBLIC_AGENT_MODEL value"
+        required: true
+        default: "deepseek-v4-flash-0731"
+        type: string
+      viola_agent_model:
+        description: "VIOLA_AGENT_MODEL value"
+        required: true
+        default: "deepseek-v4-flash-0731"
+        type: string
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync UniAPI key and model to GCP VM
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Update deployment/.env and recreate api + agent
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          UNI_API_KEY: ${{ secrets.UNI_API_KEY }}
+          PUBLIC_AGENT_MODEL: ${{ inputs.public_agent_model }}
+          VIOLA_AGENT_MODEL: ${{ inputs.viola_agent_model }}
+        run: |
+          set -euo pipefail
+          if [ -z "${UNI_API_KEY}" ]; then
+            echo "UNI_API_KEY secret is empty" >&2
+            exit 1
+          fi
+          echo "::add-mask::${UNI_API_KEY}"
+
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+          SSH_OPTS=(
+            -i "$HOME/.ssh/deploy_key"
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts"
+            -o BatchMode=yes
+          )
+
+          # Ensure deployment/update_uniapi_env.py is present on the VM.
+          ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            'set -euo pipefail; cd /home/ynchanhk/personal-blog; git pull --ff-only'
+
+          # Pass secret JSON over stdin so UNI_API_KEY never appears in argv/ps/logs.
+          python3 - <<'PY' | ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            'python3 /home/ynchanhk/personal-blog/deployment/update_uniapi_env.py /home/ynchanhk/personal-blog/deployment/.env'
+          import json, os
+          print(json.dumps({
+              "UNI_API_KEY": os.environ["UNI_API_KEY"].strip(),
+              "PUBLIC_AGENT_MODEL": os.environ["PUBLIC_AGENT_MODEL"].strip(),
+              "VIOLA_AGENT_MODEL": os.environ["VIOLA_AGENT_MODEL"].strip(),
+          }))
+          PY
+
+          # Recreate both api (public guide) and agent (owner assistant) to pick up new env.
+          ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" <<'REMOTE'
+          set -euo pipefail
+          cd /home/ynchanhk/personal-blog
+          docker compose -f docker-compose.prod.yml --env-file deployment/.env \
+            up -d --no-build --force-recreate api agent
+
+          ok=0
+          for i in $(seq 1 24); do
+            code="$(curl -k -sS -o /dev/null -w "%{http_code}" --max-time 10 https://127.0.0.1/api/health || true)"
+            echo "local https /api/health try ${i}: ${code:-curl-fail}"
+            if [ "${code:-}" = "200" ]; then
+              ok=1
+              break
+            fi
+            sleep 5
+          done
+          [ "$ok" -eq 1 ]
+          echo "sync uniapi config ok"
+          REMOTE
