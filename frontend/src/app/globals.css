@@ -5865,6 +5865,7 @@ html[data-theme="dark"] .theme-toggle-moon {
   max-width: 17rem;
   aspect-ratio: 1;
   margin: 0 auto;
+  contain: layout style;
 }
 
 @media (min-width: 900px) {
@@ -5874,31 +5875,73 @@ html[data-theme="dark"] .theme-toggle-moon {
   }
 }
 
+/* Soft pre-feathered radial gradients instead of filter:blur(28px) so the
+   backdrop never stutters or re-rasterizes during ViewTransitions. */
 .hero-stage-glow {
   position: absolute;
-  inset: 4% -4% -6% 10%;
+  inset: -6% -12% -14% 2%;
   border-radius: 50%;
+  pointer-events: none;
   background:
-    radial-gradient(circle at 40% 60%, rgba(242, 194, 48, 0.75), rgba(242, 194, 48, 0) 60%),
-    radial-gradient(circle at 78% 26%, rgba(217, 52, 43, 0.32), rgba(217, 52, 43, 0) 55%);
-  filter: blur(28px);
+    radial-gradient(
+      circle at 42% 58%,
+      rgba(242, 194, 48, 0.42) 0%,
+      rgba(242, 194, 48, 0.2) 34%,
+      rgba(242, 194, 48, 0) 68%
+    ),
+    radial-gradient(
+      circle at 74% 28%,
+      rgba(217, 52, 43, 0.2) 0%,
+      rgba(217, 52, 43, 0.08) 32%,
+      rgba(217, 52, 43, 0) 62%
+    );
 }
 
 html[data-theme="dark"] .hero-stage-glow {
   background:
-    radial-gradient(circle at 40% 60%, rgba(242, 194, 48, 0.38), rgba(242, 194, 48, 0) 62%),
-    radial-gradient(circle at 72% 30%, rgba(240, 96, 90, 0.25), rgba(240, 96, 90, 0) 55%);
+    radial-gradient(
+      circle at 42% 58%,
+      rgba(242, 194, 48, 0.24) 0%,
+      rgba(242, 194, 48, 0.1) 36%,
+      rgba(242, 194, 48, 0) 70%
+    ),
+    radial-gradient(
+      circle at 72% 30%,
+      rgba(240, 96, 90, 0.18) 0%,
+      rgba(240, 96, 90, 0.07) 34%,
+      rgba(240, 96, 90, 0) 64%
+    );
 }
 
+/* Static translucent ring: avoids live backdrop-filter popping at the end of
+   route transitions while keeping the same frosted-glass depth. */
 .hero-stage-disc {
   position: absolute;
   inset: 6%;
   border-radius: 50%;
-  --lg-fill: rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -10px 24px -18px rgba(0, 0, 0, 0.1),
+    0 8px 32px rgba(0, 0, 0, 0.06);
 }
 
 html[data-theme="dark"] .hero-stage-disc {
-  --lg-fill: rgba(44, 44, 46, 0.42);
+  background: linear-gradient(
+    145deg,
+    rgba(56, 56, 60, 0.58) 0%,
+    rgba(36, 36, 38, 0.36) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 32px rgba(0, 0, 0, 0.35);
 }
 
 .hero-stage-figure {
@@ -5906,6 +5949,7 @@ html[data-theme="dark"] .hero-stage-disc {
   inset: 11%;
   overflow: hidden;
   border-radius: 50%;
+  background: var(--cover-fill);
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.12),
     inset 0 0 0 1px rgba(255, 255, 255, 0.35);
@@ -5921,6 +5965,9 @@ html[data-theme="dark"] .hero-stage-figure {
 }
 
 .hero-stage-img {
+  width: 100%;
+  height: 100%;
+  display: block;
   object-fit: cover;
   object-position: 50% 40%;
 }

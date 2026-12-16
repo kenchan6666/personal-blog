@@ -31,6 +31,7 @@ export function SiteEditor({ dict }: Props) {
   const a = dict.admin;
   const [site, setSite] = useState<OwnerSite>(emptyOwnerSite());
   const [open, setOpen] = useState(false);
+  const [nowOpen, setNowOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -208,6 +209,7 @@ export function SiteEditor({ dict }: Props) {
   };
 
   return (
+    <div className="grid gap-5">
     <CmsCard
       title={a.siteEditor}
       action={
@@ -517,68 +519,142 @@ export function SiteEditor({ dict }: Props) {
               ))}
             </div>
           </div>
+        </form>
+      </CmsModal>
+    </CmsCard>
 
-          <div className="mt-6 border-t border-[var(--hairline)] pt-6">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold">{a.fieldNow}</h3>
-              <button
-                type="button"
-                className="btn-ghost text-xs"
-                onClick={addNowItem}
+    <CmsCard
+      title={a.fieldNow}
+      action={
+        <button
+          type="button"
+          className="btn-ghost text-sm"
+          onClick={() => {
+            setMessage(null);
+            setError(null);
+            if ((site.nowItems ?? []).length === 0) {
+              addNowItem();
+            }
+            setNowOpen(true);
+          }}
+        >
+          {(site.nowItems ?? []).length > 0 ? a.editSite : a.addNow}
+        </button>
+      }
+    >
+      {loading ? (
+        <p className="text-sm text-[var(--text-muted)]">{a.loadingSite}</p>
+      ) : (site.nowItems ?? []).length === 0 ? (
+        <p className="text-sm text-[var(--text-muted)]">
+          —
+        </p>
+      ) : (
+        <dl className="now-ledger-list">
+          {[...(site.nowItems ?? [])]
+            .sort((x, y) => x.order - y.order)
+            .map((item, idx) => (
+              <div key={idx} className="now-ledger-row">
+                <dt className="now-ledger-key">{localizedText(item.label)}</dt>
+                <dd className="now-ledger-value">{localizedText(item.text)}</dd>
+                {localizedText(item.note) ? (
+                  <span className="now-ledger-note">
+                    {localizedText(item.note)}
+                  </span>
+                ) : null}
+              </div>
+            ))}
+        </dl>
+      )}
+
+      <CmsModal
+        open={nowOpen}
+        title={a.fieldNow}
+        closeLabel={a.close}
+        onClose={() => setNowOpen(false)}
+        footer={
+          <>
+            <button
+              type="submit"
+              form="now-form"
+              className="btn-cta"
+              disabled={saving}
+            >
+              {saving ? a.saving : a.save}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={addNowItem}
+            >
+              {a.addNow}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setNowOpen(false)}
+            >
+              {a.close}
+            </button>
+            {message ? (
+              <p className="text-sm text-[var(--text-muted)]">{message}</p>
+            ) : null}
+            {error ? (
+              <p className="text-sm text-[var(--danger)]">{error}</p>
+            ) : null}
+          </>
+        }
+      >
+        <form id="now-form" onSubmit={onSave}>
+          <div className="flex flex-col gap-4">
+            {(site.nowItems ?? []).map((item, index) => (
+              <div
+                key={index}
+                className="rounded-[var(--radius-card)] border border-[var(--hairline)] p-4"
               >
-                {a.addNow}
-              </button>
-            </div>
-            <div className="flex flex-col gap-4">
-              {(site.nowItems ?? []).map((item, index) => (
-                <div
-                  key={index}
-                  className="rounded-[var(--radius-card)] border border-[var(--hairline)] p-4"
+                <BilingualField
+                  label={a.nowLabel}
+                  value={item.label}
+                  onChange={(label) => updateNowItem(index, { label })}
+                  {...previewProps}
+                />
+                <BilingualField
+                  label={a.nowText}
+                  value={item.text}
+                  onChange={(text) => updateNowItem(index, { text })}
+                  {...previewProps}
+                />
+                <BilingualField
+                  label={a.nowNote}
+                  value={item.note}
+                  onChange={(note) => updateNowItem(index, { note })}
+                  {...previewProps}
+                />
+                <label className="mb-3 block text-xs text-[var(--text-muted)]">
+                  {a.nowOrder}
+                  <input
+                    type="number"
+                    className="field field-narrow"
+                    value={item.order}
+                    onChange={(e) =>
+                      updateNowItem(index, {
+                        order: Number(e.target.value) || 0,
+                      })
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--danger)]"
+                  onClick={() => removeNowItem(index)}
                 >
-                  <BilingualField
-                    label={a.nowLabel}
-                    value={item.label}
-                    onChange={(label) => updateNowItem(index, { label })}
-                    {...previewProps}
-                  />
-                  <BilingualField
-                    label={a.nowText}
-                    value={item.text}
-                    onChange={(text) => updateNowItem(index, { text })}
-                    {...previewProps}
-                  />
-                  <BilingualField
-                    label={a.nowNote}
-                    value={item.note}
-                    onChange={(note) => updateNowItem(index, { note })}
-                    {...previewProps}
-                  />
-                  <label className="mb-3 block text-xs text-[var(--text-muted)]">
-                    {a.nowOrder}
-                    <input
-                      type="number"
-                      className="field field-narrow"
-                      value={item.order}
-                      onChange={(e) =>
-                        updateNowItem(index, {
-                          order: Number(e.target.value) || 0,
-                        })
-                      }
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="text-xs text-[var(--text-muted)] hover:text-[var(--danger)]"
-                    onClick={() => removeNowItem(index)}
-                  >
-                    {a.removeNow}
-                  </button>
-                </div>
-              ))}
-            </div>
+                  {a.removeNow}
+                </button>
+              </div>
+            ))}
           </div>
         </form>
       </CmsModal>
     </CmsCard>
+    </div>
   );
 }
