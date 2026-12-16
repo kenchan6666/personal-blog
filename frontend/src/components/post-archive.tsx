@@ -10,6 +10,7 @@ import {
   monthLabel,
   parsePostDate,
 } from "@/lib/post-meta";
+import { useCollapseMotion } from "@/lib/use-collapse-motion";
 
 export type TimelinePost = {
   href: string;
@@ -38,6 +39,8 @@ export type ArchiveChrome = {
   longest: string;
   related: string;
   category?: string;
+  filter?: string;
+  clearFilters?: string;
 };
 
 export type ArchiveCategory = {
@@ -124,6 +127,8 @@ export function PostArchive({
   const [project, setProject] = useState("all");
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState<SortKey>("newest");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const { ref: drawerRef } = useCollapseMotion<HTMLDivElement>(filtersOpen);
 
   const years = useMemo(() => {
     const counts = new Map<number, number>();
@@ -201,13 +206,23 @@ export function PostArchive({
   );
 
   const totalWords = posts.reduce((sum, post) => sum + post.wordCount, 0);
+  const activeFilterCount =
+    (category !== "all" ? 1 : 0) +
+    (year !== "all" ? 1 : 0) +
+    (project !== "all" ? 1 : 0);
+  const hasFilterGroups =
+    categories.length > 0 || years.length > 1 || projects.length > 0;
   const browsing = Boolean(
-    query.trim() ||
-      year !== "all" ||
-      project !== "all" ||
-      category !== "all" ||
-      sort !== "newest",
+    query.trim() || activeFilterCount > 0 || sort !== "newest",
   );
+
+  function resetAll() {
+    setQuery("");
+    setYear("all");
+    setProject("all");
+    setCategory("all");
+    setSort("newest");
+  }
 
   if (posts.length === 0) {
     return <p className="post-archive-empty">{labels.empty}</p>;
@@ -231,6 +246,29 @@ export function PostArchive({
               type="search"
               aria-label={labels.search}
             />
+            {hasFilterGroups ? (
+              <button
+                type="button"
+                className={`filter-toggle-btn${filtersOpen || activeFilterCount > 0 ? " is-active" : ""}`}
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((v) => !v)}
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+                  <path
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    d="M2 4h12M4.5 8h7M6.5 12h3"
+                  />
+                </svg>
+                <span>{chrome.filter ?? chrome.all}</span>
+                {activeFilterCount > 0 ? (
+                  <span className="filter-toggle-badge">{activeFilterCount}</span>
+                ) : null}
+                <span className="chevron" aria-hidden />
+              </button>
+            ) : null}
             <div className="segment" role="group" aria-label={chrome.newest}>
               {(
                 [
@@ -251,86 +289,111 @@ export function PostArchive({
               ))}
             </div>
           </div>
-          {years.length > 0 || projects.length > 0 || categories.length > 0 ? (
-            <div className="post-archive-filters">
-              {categories.length > 0 ? (
-                <div
-                  className="post-archive-chips"
-                  role="group"
-                  aria-label={chrome.category ?? chrome.all}
-                >
-                  <button
-                    type="button"
-                    className={`post-archive-chip${category === "all" ? " is-active" : ""}`}
-                    aria-pressed={category === "all"}
-                    onClick={() => setCategory("all")}
-                  >
-                    {chrome.category ?? chrome.all}
-                    <span>{posts.length}</span>
-                  </button>
-                  {categories.map((item) => (
-                    <button
-                      key={item.slug}
-                      type="button"
-                      className={`post-archive-chip${category === item.slug ? " is-active" : ""}`}
-                      aria-pressed={category === item.slug}
-                      onClick={() => setCategory(item.slug)}
+          {hasFilterGroups ? (
+            <div
+              ref={drawerRef}
+              data-motion=""
+              className={`disclosure filter-drawer${filtersOpen ? " is-open" : ""}`}
+              inert={!filtersOpen}
+            >
+              <div className="disclosure-inner">
+                <div className="filter-drawer-panel post-archive-filters">
+                  {activeFilterCount > 0 || query.trim() ? (
+                    <div className="filter-drawer-head">
+                      <span className="filter-drawer-label">
+                        {chrome.filter ?? chrome.all}
+                      </span>
+                      {chrome.clearFilters ? (
+                        <button
+                          type="button"
+                          className="filter-clear-btn"
+                          onClick={resetAll}
+                        >
+                          {chrome.clearFilters}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {categories.length > 0 ? (
+                    <div
+                      className="post-archive-chips"
+                      role="group"
+                      aria-label={chrome.category ?? chrome.all}
                     >
-                      {item.title}
-                      <span>{item.count}</span>
-                    </button>
-                  ))}
+                      <button
+                        type="button"
+                        className={`post-archive-chip${category === "all" ? " is-active" : ""}`}
+                        aria-pressed={category === "all"}
+                        onClick={() => setCategory("all")}
+                      >
+                        {chrome.category ?? chrome.all}
+                        <span>{posts.length}</span>
+                      </button>
+                      {categories.map((item) => (
+                        <button
+                          key={item.slug}
+                          type="button"
+                          className={`post-archive-chip${category === item.slug ? " is-active" : ""}`}
+                          aria-pressed={category === item.slug}
+                          onClick={() => setCategory(item.slug)}
+                        >
+                          {item.title}
+                          <span>{item.count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {years.length > 1 ? (
+                    <div className="post-archive-chips" role="group" aria-label={chrome.all}>
+                      <button
+                        type="button"
+                        className={`post-archive-chip${year === "all" ? " is-active" : ""}`}
+                        aria-pressed={year === "all"}
+                        onClick={() => setYear("all")}
+                      >
+                        {chrome.all}
+                        <span>{posts.length}</span>
+                      </button>
+                      {years.map(([value, count]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={`post-archive-chip${year === String(value) ? " is-active" : ""}`}
+                          aria-pressed={year === String(value)}
+                          onClick={() => setYear(String(value))}
+                        >
+                          {value}
+                          <span>{count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {projects.length > 0 ? (
+                    <div className="post-archive-chips" role="group" aria-label={chrome.related}>
+                      <button
+                        type="button"
+                        className={`post-archive-chip${project === "all" ? " is-active" : ""}`}
+                        aria-pressed={project === "all"}
+                        onClick={() => setProject("all")}
+                      >
+                        {chrome.related}
+                      </button>
+                      {projects.map((item) => (
+                        <button
+                          key={item.slug}
+                          type="button"
+                          className={`post-archive-chip${project === item.slug ? " is-active" : ""}`}
+                          aria-pressed={project === item.slug}
+                          onClick={() => setProject(item.slug)}
+                        >
+                          {item.title}
+                          <span>{item.count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-              {years.length > 0 ? (
-                <div className="post-archive-chips" role="group" aria-label={chrome.all}>
-                  <button
-                    type="button"
-                    className={`post-archive-chip${year === "all" ? " is-active" : ""}`}
-                    aria-pressed={year === "all"}
-                    onClick={() => setYear("all")}
-                  >
-                    {chrome.all}
-                    <span>{posts.length}</span>
-                  </button>
-                  {years.map(([value, count]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`post-archive-chip${year === String(value) ? " is-active" : ""}`}
-                      aria-pressed={year === String(value)}
-                      onClick={() => setYear(String(value))}
-                    >
-                      {value}
-                      <span>{count}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              {projects.length > 0 ? (
-                <div className="post-archive-chips" role="group" aria-label={chrome.related}>
-                  <button
-                    type="button"
-                    className={`post-archive-chip${project === "all" ? " is-active" : ""}`}
-                    aria-pressed={project === "all"}
-                    onClick={() => setProject("all")}
-                  >
-                    {chrome.related}
-                  </button>
-                  {projects.map((item) => (
-                    <button
-                      key={item.slug}
-                      type="button"
-                      className={`post-archive-chip${project === item.slug ? " is-active" : ""}`}
-                      aria-pressed={project === item.slug}
-                      onClick={() => setProject(item.slug)}
-                    >
-                      {item.title}
-                      <span>{item.count}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
+              </div>
             </div>
           ) : null}
         </div>
@@ -347,7 +410,18 @@ export function PostArchive({
         </div>
       )}
       {ranked.length === 0 ? (
-        <p className="post-archive-empty">{labels.noMatch}</p>
+        <div className="post-archive-empty">
+          <p>{labels.noMatch}</p>
+          {browsing && chrome?.clearFilters ? (
+            <button
+              type="button"
+              className="btn-ghost mt-3 text-sm"
+              onClick={resetAll}
+            >
+              {chrome.clearFilters}
+            </button>
+          ) : null}
+        </div>
       ) : sort === "longest" ? (
         <ul className="post-list">
           {ranked.map((post) => (
