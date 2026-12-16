@@ -216,10 +216,15 @@ export default async function HomePage({
         >
           <div>
             <div className="home-section-head">
-              <h2>{dict.articles.title}</h2>
-              <p className="home-section-lead">
-                {pageCopy(site, "articlesLead", dict.articles.lead)}
-              </p>
+              <div className="home-section-head-copy">
+                <h2>{dict.articles.title}</h2>
+                <p className="home-section-lead">
+                  {pageCopy(site, "articlesLead", dict.articles.lead)}
+                </p>
+              </div>
+              <Link href={`/${locale}/articles`} className="home-section-link">
+                {dict.hero.ctaArticles}
+              </Link>
             </div>
             {latestArticles.length > 0 ? (
               <ul className="post-list">
@@ -240,6 +245,9 @@ export default async function HomePage({
             <div>
               <div className="home-section-head">
                 <h2>{dict.journals.title}</h2>
+                <Link href={`/${locale}/journals`} className="home-section-link">
+                  {dict.nav.journals}
+                </Link>
               </div>
               <ul className="card journal-list">
                 {latestJournals.map((journal) => (

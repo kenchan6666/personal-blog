@@ -187,6 +187,9 @@ export function SiteShell({
 
   return (
     <div className="site-root">
+      <a href="#main-content" className="skip-link">
+        {locale === "en" ? "Skip to content" : locale === "zh-Hans" ? "跳至正文" : "跳至正文"}
+      </a>
       <LocaleHtml locale={locale} />
       <RouteProgress />
       <TopNav
@@ -231,7 +234,7 @@ export function SiteShell({
         </button>
       )}
 
-      <main className="site-main">{children}</main>
+      <main id="main-content" className="site-main">{children}</main>
       {admin ? null : (
         <SiteFooter
           locale={locale}
