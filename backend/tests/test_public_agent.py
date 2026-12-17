@@ -227,3 +227,39 @@ async def test_public_context_includes_current_article_and_project_from_page_pat
     assert proj_data["currentPage"]["title"] == "Customer App"
     assert proj_data["projects"][0]["url"] == "/en/projects/customer"
 
+
+def test_reply_locale_matches_question_language_and_falls_back_to_page_locale() -> None:
+    from app.public_agent import (
+        _SIMPLIFIED_MARKERS,
+        _TRADITIONAL_MARKERS,
+        _reply_locale,
+    )
+
+    assert _SIMPLIFIED_MARKERS.isdisjoint(_TRADITIONAL_MARKERS)
+
+    # English question on a zh-Hant page replies in English.
+    assert _reply_locale("What is Ken's main tech stack?", "zh-Hant") == "en"
+    assert _reply_locale("Summarize this page", "zh-Hans") == "en"
+
+    # Simplified / Traditional Chinese questions match their own script.
+    assert _reply_locale("Ken 最擅长什么技术？", "zh-Hant") == "zh-Hans"
+    assert _reply_locale("他有哪些代表项目？", "en") == "zh-Hans"
+    assert _reply_locale("Ken 最擅長什麼技術？", "zh-Hans") == "zh-Hant"
+    assert _reply_locale("他適合後端崗位嗎？", "en") == "zh-Hant"
+
+    # Ambiguous neutral tokens fall back cleanly to the page locale.
+    assert _reply_locale("customer", "zh-Hant") == "zh-Hant"
+    assert _reply_locale("FastAPI", "en") == "en"
+    assert _reply_locale("Ken 的 AI 作品", "zh-Hans") == "zh-Hans"
+    assert _reply_locale("Ken 的 AI 作品", "zh-Hant") == "zh-Hant"
+
+
+def test_public_prompt_enforces_standard_written_prose_without_cantonese_slang() -> None:
+    prompt = _system_prompt("zh-Hant", '{"projects":[]}')
+
+    assert "standard written Traditional Chinese" in prompt
+    assert "Match the visitor's question language and Chinese script" in prompt
+    assert "never use Cantonese colloquialisms" in prompt
+    assert "mix Simplified and Traditional Chinese" in prompt
+
+
