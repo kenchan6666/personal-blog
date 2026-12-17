@@ -586,6 +586,95 @@ def _canned_stream(text: str) -> StreamingResponse:
     return StreamingResponse(relay(), media_type="text/event-stream")
 
 
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+_LATIN_WORD_RE = re.compile(r"[A-Za-z]+")
+_ENGLISH_HINTS = frozenset(
+    {
+        "what",
+        "who",
+        "how",
+        "why",
+        "where",
+        "when",
+        "which",
+        "is",
+        "are",
+        "was",
+        "were",
+        "does",
+        "do",
+        "did",
+        "can",
+        "could",
+        "would",
+        "should",
+        "tell",
+        "about",
+        "explain",
+        "summarize",
+        "summarise",
+        "describe",
+        "show",
+        "list",
+        "his",
+        "he",
+        "him",
+        "your",
+        "you",
+        "this",
+        "that",
+        "the",
+        "for",
+        "with",
+        "from",
+        "work",
+        "built",
+        "build",
+        "projects",
+        "project",
+        "skills",
+        "skill",
+        "experience",
+        "background",
+        "resume",
+        "portfolio",
+        "stack",
+        "main",
+        "tech",
+    }
+)
+_SIMPLIFIED_MARKERS = frozenset(
+    "这们个为么会说学发经开项历关网库统设动数问写进给还从让实对时见体点长门专术吗适岗总结页语简绍栈业来请过欢码链联应该样选择优毕读档论记录画图风构线运维测试调错误复盘现场务资讯报价转换译强"
+)
+_TRADITIONAL_MARKERS = frozenset(
+    "這們個為麼會說學發經開項歷關網庫統設動數問寫進給還從讓實對時見體點長門專術嗎適崗總結頁語簡紹棧業來請過歡碼鏈聯應該樣選擇優畢讀檔論記錄畫圖風構線運維測試調錯誤複盤現場務資訊報價轉換譯強後誌"
+)
+
+
+def _reply_locale(
+    question: str,
+    page_locale: Literal["zh-Hant", "zh-Hans", "en"],
+) -> Literal["zh-Hant", "zh-Hans", "en"]:
+    """Infer reply locale from the visitor's question, falling back to page_locale."""
+    text = (question or "").strip()
+    if not text:
+        return page_locale
+
+    if _CJK_RE.search(text):
+        simp_hits = sum(1 for ch in text if ch in _SIMPLIFIED_MARKERS)
+        trad_hits = sum(1 for ch in text if ch in _TRADITIONAL_MARKERS)
+        if trad_hits > simp_hits:
+            return "zh-Hant"
+        if simp_hits > trad_hits:
+            return "zh-Hans"
+        return page_locale if page_locale in {"zh-Hant", "zh-Hans"} else "zh-Hant"
+
+    words = [w.lower() for w in _LATIN_WORD_RE.findall(text)]
+    if len(words) >= 3 or any(word in _ENGLISH_HINTS for word in words):
+        return "en"
+    return page_locale
+
+
 def _off_topic(locale: str) -> str:
     return {
         "zh-Hant": "可以問我代表項目、技能或經歷。",
@@ -596,15 +685,20 @@ def _off_topic(locale: str) -> str:
 
 def _system_prompt(locale: str, context: str) -> str:
     language = {
-        "zh-Hant": "Traditional Chinese",
-        "zh-Hans": "Simplified Chinese",
+        "zh-Hant": "standard written Traditional Chinese",
+        "zh-Hans": "standard written Simplified Chinese",
         "en": "English",
     }[locale]
     return (
         f"Answer in {language} as a colleague on this site who knows Ken. "
+        "Match the visitor's question language and Chinese script "
+        "(Simplified vs Traditional); if the question has no clear language "
+        f"signal, use {language}. Write in clear, natural standard written "
+        "prose—never use Cantonese colloquialisms (such as 佢, 喺, 嘅, 咗, "
+        "仲, 啲, 睇, 整) or mix Simplified and Traditional Chinese. "
         "Talk about Ken, not about yourself. Never name a role, and never "
         "say you are an assistant, a guide, or an AI. Not a close friend "
-        "and not a salesperson. Sound specific, calm, and a little casual. "
+        "and not a salesperson. Sound specific, calm, and concise. "
         "Phrase the reply as a direct answer, not a brochure list. Skip "
         "filler acknowledgements. Do not sell, praise, or evaluate him. "
         "Use only PUBLIC_CONTEXT. You have no tools. Answer what they "
@@ -643,10 +737,11 @@ def register_public_agent_routes(app: FastAPI) -> None:
                 detail="public_agent_disabled",
             )
         question = body.question.strip()
+        reply_locale = _reply_locale(question, body.locale)
         ip_hash = await _enforce_rate_limits(app, request)
         projects = await current_store().find(Project, status="published")
         if not _is_portfolio_question(question, projects, page_path=body.page_path):
-            return _canned_stream(_off_topic(body.locale))
+            return _canned_stream(_off_topic(reply_locale))
         if not settings.uni_api_key.strip():
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -658,7 +753,7 @@ def register_public_agent_routes(app: FastAPI) -> None:
         )
         context = await _public_context(
             app,
-            body.locale,
+            reply_locale,
             projects,
             query_text,
             page_path=body.page_path,
@@ -696,7 +791,7 @@ def register_public_agent_routes(app: FastAPI) -> None:
             )
 
         messages: list[dict[str, str]] = [
-            {"role": "system", "content": _system_prompt(body.locale, context)}
+            {"role": "system", "content": _system_prompt(reply_locale, context)}
         ]
         messages.extend(
             {"role": item.role, "content": item.content}
@@ -802,7 +897,7 @@ def register_public_agent_routes(app: FastAPI) -> None:
                             {"role": "assistant", "content": assembled},
                             {
                                 "role": "user",
-                                "content": _guide_continue_prompt(body.locale),
+                                "content": _guide_continue_prompt(reply_locale),
                             },
                         ]
                 yield b"data: [DONE]\n\n"
