@@ -6607,12 +6607,35 @@ html:active-view-transition .top-nav {
   view-transition-name: site-nav;
 }
 
+html:active-view-transition .nav-sheet-scrim.is-open {
+  view-transition-name: nav-sheet-scrim;
+}
+
+html:active-view-transition .nav-sheet.is-open {
+  view-transition-name: nav-sheet;
+}
+
 html:active-view-transition .guide-fab {
   view-transition-name: guide-fab;
 }
 
-::view-transition-group(site-nav),
+::view-transition-group(site-nav) {
+  z-index: 60;
+  animation: none;
+}
+
+::view-transition-group(nav-sheet) {
+  z-index: 58;
+  animation: none;
+}
+
+::view-transition-group(nav-sheet-scrim) {
+  z-index: 55;
+  animation: none;
+}
+
 ::view-transition-group(guide-fab) {
+  z-index: 50;
   animation: none;
 }
 
@@ -7424,16 +7447,13 @@ pre[tabindex]:focus-visible {
   --ease-out-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
-/* Scroll lock without the page jumping sideways when a scrollbar vanishes. */
+/* Scroll lock on <html> only: keeping <body> overflow visible preserves
+   position: sticky on .top-nav when opening the menu mid-page. */
 html.is-scroll-locked,
 html.is-guide-locked {
   overflow: hidden;
+  overscroll-behavior: none;
   scrollbar-gutter: stable;
-}
-
-html.is-scroll-locked body,
-html.is-guide-locked body {
-  overflow: hidden;
 }
 
 /* --- menu sheet: grows out of the menu button (top right) -------------- */
@@ -7446,6 +7466,8 @@ html.is-guide-locked body {
 }
 
 .nav-sheet-scrim.is-open {
+  touch-action: none;
+  overscroll-behavior: none;
   transition: opacity 280ms var(--ease-out-soft);
 }
 
