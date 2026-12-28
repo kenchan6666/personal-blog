@@ -13,17 +13,18 @@ import {
 type Props = {
   locale: Locale;
   tabIndex?: number;
+  onSelect?: () => void;
 };
 
-export function LocaleSwitcher({ locale, tabIndex }: Props) {
+export function LocaleSwitcher({ locale, tabIndex, onSelect }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const rest = stripLocalePrefix(pathname);
-  const [pending, setPending] = useState<Locale | null>(null);
-
-  useEffect(() => {
-    setPending(null);
-  }, [locale, pathname]);
+  const [pending, setPending] = useState<{ from: string; to: Locale } | null>(
+    null,
+  );
+  const activeLocale =
+    pending && pending.from === pathname ? pending.to : locale;
 
   useEffect(() => {
     for (const item of locales) {
@@ -36,7 +37,7 @@ export function LocaleSwitcher({ locale, tabIndex }: Props) {
     <div className="locale-switch" role="group">
       {locales.map((item) => {
         const href = `/${item}${rest}`;
-        const active = (pending ?? locale) === item;
+        const active = activeLocale === item;
         return (
           <Link
             key={item}
@@ -47,7 +48,8 @@ export function LocaleSwitcher({ locale, tabIndex }: Props) {
             className={`locale-chip ${active ? "locale-chip-active" : ""}`}
             aria-current={item === locale ? "page" : undefined}
             onClick={() => {
-              if (item !== locale) setPending(item);
+              if (item !== locale) setPending({ from: pathname, to: item });
+              onSelect?.();
             }}
           >
             {localeLabels[item]}

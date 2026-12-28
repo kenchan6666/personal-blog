@@ -184,7 +184,11 @@ export function TopNav({
           className="nav-sheet-foot"
           style={{ "--i": items.length + (showAdmin ? 1 : 0) } as CSSProperties}
         >
-          <LocaleSwitcher locale={locale} tabIndex={open ? 0 : -1} />
+          <LocaleSwitcher
+            locale={locale}
+            tabIndex={open ? 0 : -1}
+            onSelect={onNavigate}
+          />
         </div>
       </div>
     </>

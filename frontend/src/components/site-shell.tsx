@@ -112,8 +112,15 @@ export function SiteShell({
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") setOpen(false);
     }
+    function onPopState() {
+      setOpen(false);
+    }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("popstate", onPopState);
+    };
   }, [open]);
 
   // Focus: move into the menu sheet when it opens, hand it back on close.
