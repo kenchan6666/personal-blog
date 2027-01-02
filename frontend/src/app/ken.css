@@ -542,3 +542,51 @@ body .now-ledger-section .now-ledger-note {
 body:has(.k-art) .site-footer {
   padding-bottom: calc(100px + env(safe-area-inset-bottom));
 }
+
+/* Let the portrait scroll out before the companion peeks up from below.
+   The reverse transition starts immediately, even during the entrance delay. */
+.k-pet.is-small {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 88%;
+  transition:
+    opacity 140ms ease,
+    visibility 0s linear 140ms;
+}
+.k-pet.is-small[data-visible="true"] {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+  transition-delay: 110ms;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .k-pet.is-small {
+    transform: translateY(calc(100% + env(safe-area-inset-bottom))) scale(0.86);
+    transition:
+      transform 190ms ease-in,
+      opacity 150ms ease,
+      visibility 0s linear 190ms;
+  }
+  .k-pet.is-small[data-visible="true"] {
+    transform: translateY(0) scale(1);
+    transition:
+      transform 440ms cubic-bezier(0.2, 0.8, 0.25, 1.06) 110ms,
+      opacity 220ms ease 110ms,
+      visibility 0s linear 110ms;
+  }
+}
+
+/* On narrow screens, peek in from the margin without covering the text. */
+@media (max-width: 680px) {
+  .k-pet.is-small {
+    width: 74px;
+    left: -32px;
+  }
+  .k-pet.is-small img {
+    scale: -1 1;
+  }
+  .k-pet.is-small[data-phase="0"]::after {
+    left: 52.5%;
+  }
+}

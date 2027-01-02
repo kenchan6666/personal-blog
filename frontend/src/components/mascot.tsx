@@ -9,8 +9,15 @@ export function Mascot({ locale }: { locale: string }) {
   const [small, setSmall] = useState(false);
   useEffect(() => {
     const node = frame.current;
-    const observer = new IntersectionObserver(([entry]) =>
-      setSmall(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0),
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting && entry.boundingClientRect.bottom <= 0) {
+          setSmall(true);
+        } else if (entry.intersectionRatio >= 0.1) {
+          setSmall(false);
+        }
+      },
+      { threshold: [0, 0.1] },
     );
     if (node) observer.observe(node);
     return () => {
@@ -33,6 +40,34 @@ export function Mascot({ locale }: { locale: string }) {
       : locale === "zh-Hans"
         ? "连点三下逗奶蛙笑"
         : "連點三下逗奶蛙笑";
+  // Keep the portrait in the document flow. Only the corner copy moves,
+  // so a scroll reversal can interrupt the transition without a layout jump.
+  const portrait = (docked: boolean) => (
+    <button
+      type="button"
+      aria-label={label}
+      className={docked ? "k-pet is-small" : "k-pet"}
+      inert={docked !== small}
+      data-visible={docked === small}
+      data-phase={phase}
+      onClick={tap}
+    >
+      <span aria-hidden>{["", "?", "!", ""][phase]}</span>
+      {/* Native WebP preserves transparency and plays once. Only load the clip on demand. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        alt=""
+        width="360"
+        height="424"
+        src={phase === 3 ? "/frog-laugh.webp" : "/frog.webp"}
+        onLoad={(event) => {
+          if (!docked && event.currentTarget.src.endsWith("/frog-laugh.webp"))
+            resetAfter(6250);
+        }}
+        onError={() => setPhase(0)}
+      />
+    </button>
+  );
   return (
     <div ref={frame} className="k-art">
       <svg
@@ -56,28 +91,8 @@ export function Mascot({ locale }: { locale: string }) {
           />
         )}
       </svg>
-      <button
-        type="button"
-        aria-label={label}
-        className={"k-pet" + (small ? " is-small" : "")}
-        data-phase={phase}
-        onClick={tap}
-      >
-        <span aria-hidden>{["", "?", "!", ""][phase]}</span>
-        {/* Native WebP preserves transparency and plays once. Only load the clip on demand. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          alt=""
-          width="360"
-          height="424"
-          src={phase === 3 ? "/frog-laugh.webp" : "/frog.webp"}
-          onLoad={(event) => {
-            if (event.currentTarget.src.endsWith("/frog-laugh.webp"))
-              resetAfter(6250);
-          }}
-          onError={() => setPhase(0)}
-        />
-      </button>
+      {portrait(false)}
+      {portrait(true)}
     </div>
   );
 }
