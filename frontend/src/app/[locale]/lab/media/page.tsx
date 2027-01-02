@@ -20,7 +20,7 @@ export default async function Tool({ params }: Props) {
       title={title}
       back={{ href: "/" + locale + "/lab", label: "K.Lab" }}
     >
-      <Downloader t={labels[locale]} />
+      <Downloader locale={locale} t={labels[locale]} />
     </PageFrame>
   );
 }

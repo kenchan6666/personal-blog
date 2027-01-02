@@ -1,9 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { identify, mediaFile } from "@/components/lab-media/media";
+import Device from "./device";
 import type { labels } from "./labels";
 
-export default function Downloader({ t }: { t: typeof labels.en }) {
+export default function Downloader({
+  t,
+  locale,
+}: {
+  locale: keyof typeof labels;
+  t: typeof labels.en;
+}) {
   const [raw, setRaw] = useState("");
   const [msg, say] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,6 +35,36 @@ export default function Downloader({ t }: { t: typeof labels.en }) {
     setResult(null);
     say("");
     setRaw(value);
+  }
+  async function readPage(file: File, ready: string, missing: string) {
+    change("");
+    const ctrl = (current.current = new AbortController());
+    try {
+      if (file.size > 2 * 1024 * 1024) throw Error();
+      const text = await file.text();
+      if (ctrl.signal.aborted) return;
+      // Template contents stay inert and never enter the rendered document.
+      const template = document.createElement("template");
+      template.innerHTML = text;
+      const urls = new Set<string>();
+      for (const tag of template.content.querySelectorAll(
+        'meta[name="og:video"],meta[property="og:video"]',
+      )) {
+        const url = tag.getAttribute("content") ?? "";
+        const found = identify(url);
+        if (
+          url.length <= 8192 &&
+          found?.kind === "direct" &&
+          found.href === url
+        )
+          urls.add(url);
+      }
+      if (urls.size !== 1) throw Error();
+      setRaw([...urls][0]);
+      say(ready);
+    } catch {
+      if (!ctrl.signal.aborted) say(missing);
+    }
   }
   async function check() {
     if (!input) return say(t.bad);
@@ -138,6 +175,7 @@ export default function Downloader({ t }: { t: typeof labels.en }) {
       <div role="status" aria-live="polite" aria-busy={busy}>
         {msg}
       </div>
+      <Device locale={locale} readPage={readPage} />
       <p>{t.info}</p>
     </section>
   );

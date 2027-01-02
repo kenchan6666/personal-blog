@@ -49,7 +49,8 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const raw = (await headers()).get("x-locale") ?? defaultLocale;
+  const requestHeaders = await headers();
+  const raw = requestHeaders.get("x-locale") ?? defaultLocale;
   const locale: Locale = isLocale(raw) ? raw : defaultLocale;
   const dict = getDictionary(locale);
   const [site, resumes] = await Promise.all([
@@ -64,8 +65,10 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={`${notoSansTC.variable} ${notoSansSC.variable} ${geistMono.variable} locale-${locale} h-full antialiased`}
     >
+      <head>
+        <ThemeScript nonce={requestHeaders.get("x-nonce") ?? undefined} />
+      </head>
       <body className="min-h-full">
-        <ThemeScript />
         <SiteShell
           initialLocale={locale}
           initialBrand={initialBrand}

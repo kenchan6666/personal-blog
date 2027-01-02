@@ -55,8 +55,14 @@ export function RouteProgress() {
       document.documentElement.classList.remove("is-locale-swap", "is-locale-hold");
       setPhase("pending");
     }
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    // Next Link prevents the default click in its bubble handler.
+    const restore = () => setPhase("idle");
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("pageshow", restore);
+    };
   }, [pathname]);
 
   useEffect(() => {

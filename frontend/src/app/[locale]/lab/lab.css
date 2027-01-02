@@ -353,3 +353,48 @@
     }
   }
 }
+.kl-local summary {
+  padding: 14px 0;
+  color: var(--blue);
+  cursor: pointer;
+}
+.kl-local ol {
+  list-style: decimal;
+  padding-inline-start: 1.4rem;
+}
+.kl-local li {
+  padding: 4px 0;
+  line-height: 1.65;
+}
+.kl .kl-local textarea {
+  height: 7rem;
+  margin: 12px 0;
+}
+.kl-local input {
+  display: block;
+  margin: 10px 0;
+  max-width: 100%;
+}
+.kl-media [aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  background: currentColor;
+  border-radius: 50%;
+  margin-inline-end: 9px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kl-local[open] > div {
+    animation: kl-appear 0.2s ease-out;
+  }
+  .kl-media [aria-busy="true"]::before {
+    animation: kl-pulse 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes kl-pulse {
+    to {
+      opacity: 0.35;
+      transform: scale(0.75);
+    }
+  }
+}
