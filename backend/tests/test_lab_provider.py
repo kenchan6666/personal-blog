@@ -42,7 +42,7 @@ async def test_budget_cache_and_disabled_provider(monkeypatch):
     redis = MemoryRedis()
     monkeypatch.setenv("TIKHUB_API_KEY", "fake")
     monkeypatch.setattr(provider, "MONTH_LIMIT", 1)
-    async def video(client, note, token):
+    async def video(client, note, token, platform):
         assert note == ID and token == "fake"
         return [URL]
     monkeypatch.setattr(provider, "fetch_video", video)
@@ -87,7 +87,7 @@ async def test_http_fallback(client, monkeypatch):
     async def unavailable(client, url, reasons, ids):
         reasons.append("login_required")
         ids.append(ID)
-    async def video(client, note, token):
+    async def video(client, note, token, platform):
         calls.append(note)
         return [URL, OTHER]
     monkeypatch.setattr(lab_media, "resolve", unavailable)

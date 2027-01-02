@@ -9,6 +9,7 @@ import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from . import lab_short_video as short
 from .lab_provider import MEDIA, fallback, normalize_id
 
 NOTE = re.compile(
@@ -94,7 +95,8 @@ async def lookup(request: Request, ip: str):
             raise HTTPException(413)
         data.extend(part)
     url = data.decode("utf8", "replace").split("#")[0]
-    if not NOTE.fullmatch(url):
+    video = short.classify(url)
+    if not video and not NOTE.fullmatch(url):
         raise HTTPException(400)
     now = time.monotonic()
     while recent and recent[0][0] <= now - 60:
@@ -104,6 +106,20 @@ async def lookup(request: Request, ip: str):
     recent.append((now, ip))
     reasons, ids = [], []
     async with slots:
+        if video:
+            platform, clean = video
+            try:
+                async with asyncio.timeout(8), httpx.AsyncClient(timeout=6, trust_env=False) as client:
+                    ref = await short.target(client, platform, clean)
+                if not ref:
+                    raise HTTPException(422, "invalid_video")
+                urls = await fallback(request.app.state.redis, ref, platform)
+            except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, ValueError, RecursionError, TypeError, AttributeError):
+                raise HTTPException(502, "provider_unavailable") from None
+            if not urls:
+                raise HTTPException(422, "no_video")
+            return JSONResponse({"url": urls[0], "alternates": urls[1:]},
+                                headers={"Cache-Control": "private, no-store"})
         try:
             async with asyncio.timeout(10), httpx.AsyncClient(
                 headers=HEADERS, timeout=8, trust_env=False

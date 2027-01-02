@@ -74,7 +74,7 @@ export default function Downloader({
     try {
       const src = input.href;
       let sources = [src];
-      if (input.kind === "note") {
+      if (input.kind !== "direct") {
         say(t.busy);
         const r = await fetch("/api/lab/media", {
           method: "POST",
@@ -120,7 +120,18 @@ export default function Downloader({
   }
   return (
     <section className="kl-media">
-      <small>04　/　REDNOTE　·　MP4 ≤ 50 MiB</small>
+      <small>
+        04　/　
+        {input
+          ? {
+              note: "RedNote",
+              douyin: "Douyin",
+              tiktok: "TikTok",
+              direct: "MP4",
+            }[input.kind]
+          : "Media"}
+        　·　MP4 ≤ 50 MiB
+      </small>
       <label>
         {t.name}
         <textarea
@@ -168,7 +179,7 @@ export default function Downloader({
           </button>
         )}
         <button onClick={() => change("")}>{t.clear}</button>
-        {input?.kind === "note" && (
+        {input && input.kind !== "direct" && (
           <a href={input.href} target="_blank" rel="noopener noreferrer">
             {t.open} ↗
           </a>
@@ -177,7 +188,9 @@ export default function Downloader({
       <div role="status" aria-live="polite" aria-busy={busy}>
         {msg}
       </div>
-      <Device locale={locale} readPage={readPage} />
+      {(!input || input.kind === "note") && (
+        <Device locale={locale} readPage={readPage} />
+      )}
       <p>{t.info}</p>
     </section>
   );

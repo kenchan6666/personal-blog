@@ -12,6 +12,19 @@ export function identify(raw: string) {
       const host = url.hostname,
         path = url.pathname;
       const href = url.href;
+      const clean = url.origin + path;
+      if (
+        /^https:\/\/(?:(?:www\.|m\.)?tiktok\.com\/(?:@[\w.]{1,40}\/video|player\/v1)\/\d{15,22}|(?:(?:vm|vt)\.tiktok\.com\/|www\.tiktok\.com\/t\/)[\w-]{4,64})\/?$/.test(
+          clean,
+        )
+      )
+        return { kind: "tiktok", href: clean } as const;
+      if (
+        /^https:\/\/(?:(?:(?:www\.)?douyin\.com\/video\/|www\.iesdouyin\.com\/share\/video\/)\d{15,22}|v\.douyin\.com\/[\w-]{4,64})\/?$/.test(
+          clean,
+        )
+      )
+        return { kind: "douyin", href: clean } as const;
       if (
         (mediaHosts.has(host) ||
           /^sns-v[0-9]{1,3}(?:-ae)?\.rednotecdn\.com$/.test(host)) &&
@@ -60,7 +73,14 @@ export async function limited(
   return new Blob(parts, { type: response.headers.get("content-type") || "" });
 }
 export async function mediaFile(href: string, signal: AbortSignal) {
-  if (identify(href)?.kind !== "direct" || identify(href)?.href !== href)
+  const cdn =
+    /^https:\/\/v[0-9][a-z0-9-]*\.(?:douyinvod|tiktokcdn(?:-us|-eu)?)\.com\/[^\s#\\]+$/.test(
+      href,
+    );
+  if (
+    !cdn &&
+    (identify(href)?.kind !== "direct" || identify(href)?.href !== href)
+  )
     throw Error("invalid");
   const r = await fetch(href, {
     signal,

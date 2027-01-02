@@ -81,3 +81,56 @@ test("try verified alternatives only", async (t) => {
   assert.equal(blob.size, 33);
   assert.deepEqual(calls, [primary, backup]);
 });
+
+test("recognize single-video shares and strip tracking from provider URLs", () => {
+  for (const link of [
+    "https://vm.tiktok.com/Zabc1/",
+    "https://vt.tiktok.com/Zabc1/",
+    "https://www.tiktok.com/t/Zabc1/",
+    "https://www.tiktok.com/@creator/video/7350810998023949599",
+  ]) {
+    assert.deepEqual(identify("分享 " + link + "?tracking=private，打开"), {
+      kind: "tiktok",
+      href: link,
+    });
+  }
+  for (const link of [
+    "https://www.douyin.com/video/6918273131559881997",
+    "https://v.douyin.com/L4FJNR3/",
+  ])
+    assert.deepEqual(identify("复制 " + link + "?share_id=1"), {
+      kind: "douyin",
+      href: link,
+    });
+  for (const bad of [
+    "https://www.tiktok.com/@creator",
+    "https://v.douyin.com.invalid/aaa1/",
+    "https://www.douyin.com/user/abc",
+    "https://www.tiktok.com/@abc/video/123",
+  ])
+    assert.equal(identify(bad), null);
+});
+test("signed MP4 sources must be on video CDN hosts", async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (href: string) => {
+    calls.push(href);
+    return new Response("0000ftyp" + "a".repeat(25), {
+      headers: { "Content-Type": "video/mp4" },
+    });
+  });
+  for (const host of [
+    "v11-colds.douyinvod.com",
+    "v19.tiktokcdn-us.com",
+    "v16m.tiktokcdn-us.com",
+  ]) {
+    const href = "https://" + host + "/a/video/tos/test/?signature=1";
+    await mediaFile(href, new AbortController().signal);
+    await assert.rejects(
+      mediaFile(
+        href.replace(host, host + ".invalid"),
+        new AbortController().signal,
+      ),
+    );
+  }
+  assert.equal(calls.length, 3);
+});

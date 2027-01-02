@@ -1,4 +1,4 @@
-"""Bounded TikHub integration for public RedNote video metadata only."""
+"""Bounded TikHub integration for public video metadata only."""
 import asyncio
 import json
 import os
@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
+
+from . import lab_short_video as short
 
 ENDPOINT = "https://api.tikhub.io/api/v1/xiaohongshu/app_v2/get_video_note_detail"
 MEDIA = re.compile(
@@ -59,9 +61,11 @@ def matches(payload, note_id):
     return sorted(urls, key=urls.get, reverse=True)[:4]
 
 
-async def fetch_video(client, note_id, token):
+async def fetch_video(client, note_id, token, platform="xhs"):
+    endpoint, params = ((ENDPOINT, {"note_id": note_id}) if platform == "xhs"
+                        else short.api_request(platform, note_id))
     async with client.stream(
-        "GET", ENDPOINT, params={"note_id": note_id},
+        "GET", endpoint, params=params,
         headers={"Authorization": "Bearer " + token}, follow_redirects=False
     ) as response:
         if response.status_code != 200:
@@ -74,6 +78,8 @@ async def fetch_video(client, note_id, token):
         payload = json.loads(body)
         if not isinstance(payload, dict) or payload.get("code") != 200:
             return []
+        if platform != "xhs":
+            return short.extract(platform, note_id, payload.get("data"))
         return matches(payload.get("data"), note_id)
 
 
@@ -130,26 +136,33 @@ async def reserve(redis, day, month):
             raise HTTPException(429, "quota")
 
 
-async def fallback(redis, note_id):
-    if not note_id or not re.fullmatch("[0-9a-f]{24}", note_id):
+async def fallback(redis, note_id, platform="xhs"):
+    if platform == "tiktok":
+        valid = re.fullmatch("[0-9]{15,22}", note_id)
+    elif platform == "douyin":
+        valid = short.DY.fullmatch(note_id) or short.DY_SHORT.fullmatch(note_id)
+    else:
+        valid = platform == "xhs" and note_id and re.fullmatch("[0-9a-f]{24}", note_id)
+    if not valid:
         return []
     token = await key()
     if not token:
         return []
-    cache = "klab:xhs:" + note_id
+    cache = f"klab:{platform}:{note_id}"
     cached = await redis.get(cache)
     if cached:
-        return [url for url in json.loads(cached) if MEDIA.fullmatch(url)]
+        pattern = MEDIA if platform == "xhs" else short.CDN[platform]
+        return [url for url in json.loads(cached) if pattern.fullmatch(url)]
     # A short lease suppresses duplicate charges across concurrent workers.
     if not await redis.set(cache + ":pending", "1", ex=20, nx=True):
         raise HTTPException(429, "pending")
     day, month = periods()
     await reserve(redis, day, month)
     async with asyncio.timeout(16), httpx.AsyncClient(timeout=14, trust_env=False) as client:
-        urls = await fetch_video(client, note_id, token)
+        urls = await fetch_video(client, note_id, token, platform)
     if not urls:
         raise HTTPException(502, "provider_unavailable")
-    await redis.set(cache, json.dumps(urls), ex=120)
+    await redis.set(cache, json.dumps(urls), ex=120 if platform == "xhs" else 60)
     await redis.incr(month + ":ok")
     await redis.expire(month + ":ok", 2764800)
     return urls
