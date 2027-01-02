@@ -40,3 +40,16 @@ def test_public_metadata():
     assert page(tag + tag.replace("video.mp4", "other.mp4")) is None
     assert page(tag.replace("sns-v28", "untrusted")) is None
     assert page("x" * 2097153 + tag) is None
+
+
+def test_stop_before_login_and_report_only_a_fixed_reason():
+    def upstream(request):
+        assert str(request.url) == NOTE
+        return httpx.Response(302, headers={"Location": "https://www.rednote.com/website-login/error?private=ignored"})
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            reasons = []
+            assert await resolve(client, NOTE, reasons) is None
+            assert reasons == ["login_required"]
+    asyncio.run(check())

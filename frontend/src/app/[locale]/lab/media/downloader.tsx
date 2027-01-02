@@ -46,7 +46,10 @@ export default function Downloader({ t }: { t: typeof labels.en }) {
           credentials: "omit",
           cache: "no-store",
         });
-        if (!r.ok) throw Error(r.status === 429 ? "rate" : "note");
+        if (r.status === 429) throw Error("rate");
+        if (r.status === 422 && (await r.json()).detail === "login_required")
+          throw Error("login");
+        if (!r.ok) throw Error("note");
         src = (await r.json()).url;
       }
       if (current.current !== ctrl) return;
@@ -67,7 +70,9 @@ export default function Downloader({ t }: { t: typeof labels.en }) {
             ? t.limit
             : e instanceof Error && e.message === "rate"
               ? t.rate
-              : t.fail,
+              : e instanceof Error && e.message === "login"
+                ? t.login
+                : t.fail,
         );
     } finally {
       clearTimeout(timeout);

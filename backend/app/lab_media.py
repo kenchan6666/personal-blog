@@ -15,7 +15,7 @@ NOTE = re.compile(
     r"(?:\?[^\s#\\]*)?", re.ASCII
 )
 MEDIA = re.compile(
-    r"https://(?:sns-v(?:11|28)\.rednotecdn\.com|sns-video-hw\.xhscdn\.com)"
+    r"https://(?:sns-v[0-9]{1,3}\.rednotecdn\.com|sns-video-hw\.xhscdn\.com)"
     r"/stream/[\w/-]+\.mp4(?:\?[^\s#\\]*)?", re.ASCII
 )
 HEADERS = {
@@ -30,38 +30,51 @@ class Tags(HTMLParser):
     def __init__(self):
         super().__init__()
         self.urls = set()
+        self.has_video = False
 
     def handle_starttag(self, tag, attrs):
         if tag != "meta":
             return
         a = dict(attrs)
         url = a.get("content") or ""
-        if ("og:video" in (a.get("name"), a.get("property"))
-                and len(url) <= 8192 and MEDIA.fullmatch(url)):
+        if "og:video" not in (a.get("name"), a.get("property")):
+            return
+        self.has_video = True
+        if len(url) <= 8192 and MEDIA.fullmatch(url):
             self.urls.add(url)
 
 
-async def resolve(client, url):
+async def resolve(client, url, reasons=None):
+    def fail(reason):
+        if reasons is not None:
+            reasons.append(reason)
+        return None
+
     for _ in range(5):
         if len(url) > 8192 or not NOTE.fullmatch(url):
-            return None
+            return fail("unsupported_redirect")
         async with client.stream("GET", url, follow_redirects=False) as response:
             if response.next_request:
-                url = str(response.next_request.url).split("#")[0]
+                target = response.next_request.url
+                if "login" in target.path or target.path.startswith("/signin"):
+                    return fail("login_required")
+                url = str(target).split("#")[0]
                 continue
             if response.status_code != 200 or not response.headers.get(
                 "content-type", ""
             ).lower().startswith("text/html"):
-                return None
+                return fail("source_unavailable")
             body = bytearray()
             async for part in response.aiter_bytes(16384):
                 if len(body) + len(part) > 2097152:
-                    return None
+                    return fail("page_too_large")
                 body.extend(part)
             tags = Tags()
             tags.feed(body.decode("utf8", "replace"))
-            return next(iter(tags.urls)) if len(tags.urls) == 1 else None
-    return None
+            if len(tags.urls) == 1:
+                return next(iter(tags.urls))
+            return fail("unsupported_video" if tags.has_video else "no_video")
+    return fail("too_many_redirects")
 
 
 # Per worker. Bound both the request history and active outbound connections.
@@ -86,13 +99,14 @@ async def lookup(request: Request, ip: str):
     if slots.locked() or len(recent) >= 30 or sum(k == ip for _, k in recent) >= 6:
         raise HTTPException(429)
     recent.append((now, ip))
+    reasons = []
     try:
         async with slots, asyncio.timeout(25), httpx.AsyncClient(
             headers=HEADERS, timeout=12, trust_env=False
         ) as client:
-            media = await resolve(client, url)
+            media = await resolve(client, url, reasons)
     except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, ValueError):
         media = None
     if not media:
-        raise HTTPException(422)
+        raise HTTPException(422, detail=reasons[0] if reasons else "upstream_error")
     return JSONResponse({"url": media}, headers={"Cache-Control": "private, no-store"})

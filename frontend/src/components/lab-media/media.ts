@@ -13,7 +13,11 @@ export function identify(raw: string) {
       const host = url.hostname,
         path = url.pathname;
       const href = url.href;
-      if (mediaHosts.has(host) && /^\/stream\/[\w/-]+\.mp4$/i.test(path))
+      if (
+        (mediaHosts.has(host) ||
+          /^sns-v[0-9]{1,3}\.rednotecdn\.com$/.test(host)) &&
+        /^\/stream\/[\w/-]+\.mp4$/i.test(path)
+      )
         return { kind: "direct", href } as const;
       if (
         (host === "r.rednote.com" && /^\/o\/[a-z0-9_-]+\/?$/i.test(path)) ||

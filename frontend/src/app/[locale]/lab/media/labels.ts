@@ -1,5 +1,6 @@
 export const labels = {
   "zh-Hant": {
+    login: "來源網站要求登入，無法讀取此筆記。可開啟原帖，或貼上 MP4 直連。",
     name: "小紅書影片下載",
     hint: "貼上分享文字、公開筆記連結或 MP4 直連",
     check: "取得影片",
@@ -17,6 +18,7 @@ export const labels = {
     fallback: "無法分享，請使用下載按鈕。",
   },
   "zh-Hans": {
+    login: "来源网站要求登录，无法读取这条笔记。可打开原帖，或粘贴 MP4 直链。",
     name: "小红书视频下载",
     hint: "粘贴分享文字、公开笔记链接或 MP4 直链",
     check: "获取视频",
@@ -34,6 +36,8 @@ export const labels = {
     fallback: "无法分享，请使用下载按钮。",
   },
   en: {
+    login:
+      "This post requires sign-in from our server. Open the post or paste a direct MP4 link.",
     name: "RedNote video downloader",
     hint: "Paste shared text, a public note URL or a direct MP4 link",
     check: "Get video",

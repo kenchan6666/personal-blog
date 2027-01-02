@@ -20,7 +20,7 @@ function contentSecurityPolicy(nonce: string, media: boolean): string {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     media
-      ? "connect-src 'self' https://sns-video-hw.xhscdn.com https://sns-v11.rednotecdn.com https://sns-v28.rednotecdn.com"
+      ? "connect-src 'self' https://sns-video-hw.xhscdn.com https://*.rednotecdn.com"
       : "connect-src 'self'",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
