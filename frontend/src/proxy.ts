@@ -11,7 +11,7 @@ import { defaultLocale, isLocale } from "@/i18n/config";
  * mermaid's SVG <style> cannot carry a nonce. nginx adds a static fallback
  * policy for responses that don't come through here (/api, static files).
  */
-function contentSecurityPolicy(nonce: string): string {
+function contentSecurityPolicy(nonce: string, media: boolean): string {
   const dev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
@@ -19,7 +19,9 @@ function contentSecurityPolicy(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    media
+      ? "connect-src 'self' https://sns-video-hw.xhscdn.com https://sns-v11.rednotecdn.com https://sns-v28.rednotecdn.com"
+      : "connect-src 'self'",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     "object-src 'none'",
@@ -38,7 +40,10 @@ export function proxy(request: NextRequest) {
   }
 
   const nonce = btoa(crypto.randomUUID());
-  const csp = contentSecurityPolicy(nonce);
+  const csp = contentSecurityPolicy(
+    nonce,
+    pathname === `/${pathname.split("/")[1]}/lab/media`,
+  );
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);

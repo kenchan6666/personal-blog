@@ -427,6 +427,12 @@ def create_app(
             return real
         return request.client.host if request.client else None
 
+    @app.post("/api/lab/media")
+    async def public_media(request: Request):
+        from .lab_media import lookup
+        ensure_same_origin(request)
+        return await lookup(request, client_ip(request) or "unknown")
+
     def set_session_cookie(response: Response, token: str) -> None:
         response.set_cookie(
             SESSION_COOKIE,

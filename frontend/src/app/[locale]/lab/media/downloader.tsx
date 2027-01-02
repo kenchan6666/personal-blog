@@ -1,0 +1,139 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { identify, mediaFile } from "@/components/lab-media/media";
+import type { labels } from "./labels";
+
+export default function Downloader({ t }: { t: typeof labels.en }) {
+  const [raw, setRaw] = useState("");
+  const [msg, say] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{
+    file: File;
+    url: string;
+    share: boolean;
+  } | null>(null);
+  const current = useRef<AbortController | null>(null);
+  const input = identify(raw);
+  useEffect(() => () => current.current?.abort(), []);
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
+  function change(value: string) {
+    current.current?.abort();
+    current.current = null;
+    setBusy(false);
+    setResult(null);
+    say("");
+    setRaw(value);
+  }
+  async function check() {
+    if (!input) return say(t.bad);
+    const ctrl = (current.current = new AbortController());
+    const timeout = setTimeout(() => ctrl.abort(), 90000);
+    setBusy(true);
+    try {
+      let src = input.href;
+      if (input.kind === "note") {
+        say(t.busy);
+        const r = await fetch("/api/lab/media", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: src,
+          signal: ctrl.signal,
+          credentials: "omit",
+          cache: "no-store",
+        });
+        if (!r.ok) throw Error(r.status === 429 ? "rate" : "note");
+        src = (await r.json()).url;
+      }
+      if (current.current !== ctrl) return;
+      say(t.loading);
+      const blob = await mediaFile(src, ctrl.signal);
+      if (current.current !== ctrl) return;
+      const file = new File([blob], "K-Lab-video.mp4", { type: "video/mp4" });
+      setResult({
+        file,
+        url: URL.createObjectURL(file),
+        share: !!navigator.canShare?.({ files: [file] }),
+      });
+      say("MP4 · " + (file.size / 1048576).toFixed(2) + " MiB");
+    } catch (e) {
+      if (current.current === ctrl)
+        say(
+          e instanceof Error && e.message === "limit"
+            ? t.limit
+            : e instanceof Error && e.message === "rate"
+              ? t.rate
+              : t.fail,
+        );
+    } finally {
+      clearTimeout(timeout);
+      if (current.current === ctrl) setBusy(false);
+    }
+  }
+  return (
+    <section className="kl-media">
+      <small>04　/　REDNOTE　·　MP4 ≤ 50 MiB</small>
+      <label>
+        {t.name}
+        <textarea
+          style={{ height: "9rem" }}
+          value={raw}
+          maxLength={8192}
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder={t.hint}
+          onChange={(e) => change(e.target.value)}
+        />
+      </label>
+      <div className="kl-bar">
+        {result ? (
+          <>
+            <a
+              className="kl-save"
+              href={result.url}
+              download={result.file.name}
+            >
+              {t.save} ↓
+            </a>
+            {result.share && (
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.share({ files: [result.file] });
+                  } catch (e) {
+                    if (!(e instanceof Error && e.name === "AbortError"))
+                      say(t.fallback);
+                  }
+                }}
+              >
+                {t.share} ↗
+              </button>
+            )}
+          </>
+        ) : (
+          <button
+            className="kl-primary"
+            disabled={busy || !raw.trim()}
+            onClick={check}
+          >
+            {t.check} ↗
+          </button>
+        )}
+        <button onClick={() => change("")}>{t.clear}</button>
+        {input?.kind === "note" && (
+          <a href={input.href} target="_blank" rel="noopener noreferrer">
+            {t.open} ↗
+          </a>
+        )}
+      </div>
+      <div role="status" aria-live="polite" aria-busy={busy}>
+        {msg}
+      </div>
+      <p>{t.info}</p>
+    </section>
+  );
+}

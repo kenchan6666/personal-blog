@@ -1,3 +1,4 @@
+import { labels } from "./media/labels";
 import Link from "next/link";
 import { copy, language, type Props } from "./copy";
 import NightCover from "./terrain/night-cover";
@@ -46,6 +47,12 @@ export default async function Lab({ params }: Props) {
           <b aria-hidden>↗</b>
         </Link>
       ))}
+      <a className="kl-row" href={`/${locale}/lab/media`}>
+        <small>04</small>
+        <strong>Media Downloader</strong>
+        <span>{labels[locale].name}</span>
+        <b aria-hidden>↗</b>
+      </a>
     </>
   );
 }
