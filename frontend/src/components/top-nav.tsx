@@ -25,6 +25,7 @@ const links = [
   { key: "projects", href: "/projects" },
   { key: "articles", href: "/articles" },
   { key: "journals", href: "/journals" },
+  { key: "lab", href: "/lab" },
   { key: "about", href: "/about" },
   { key: "resume", href: "/resume" },
   { key: "search", href: "/search" },
@@ -104,6 +105,7 @@ export function TopNav({
               <Link
                 key={item.key}
                 href={item.href}
+                prefetch={item.key === "lab" ? false : undefined}
                 className="top-nav-link"
                 aria-current={item.active ? "page" : undefined}
               >
@@ -169,6 +171,7 @@ export function TopNav({
             <Link
               key={item.key}
               href={item.href}
+              prefetch={item.key === "lab" ? false : undefined}
               onClick={onNavigate}
               tabIndex={open ? 0 : -1}
               className="nav-sheet-link"

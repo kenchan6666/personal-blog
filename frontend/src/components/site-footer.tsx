@@ -14,6 +14,7 @@ export function SiteFooter({ locale, dict, showResume = true }: Props) {
       <div className="home-wrap site-footer-inner">
         <span>© {new Date().getFullYear()} {dict.brand}</span>
         <nav className="site-footer-links">
+          <Link prefetch={false} href={`/${locale}/lab`}>{dict.nav.lab}</Link>
           <Link href={`/${locale}/about`}>{dict.nav.about}</Link>
           {showResume ? (
             <Link href={`/${locale}/resume`}>{dict.nav.resume}</Link>

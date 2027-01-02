@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>K.Lab — 互動原型</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(1120px,90%);background:#f8f9fc;color:#151b2d;font:16px Arial,sans-serif;--b:#244aed;--l:1px solid #cdd3e2}header,footer,.bar,a.row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header,footer{padding:24px 0;justify-content:space-between;font:12px monospace;letter-spacing:1px}header{border-bottom:var(--l)}footer{margin-top:48px;border-top:var(--l);color:#5c6983}a{text-decoration:none;color:inherit}b,.tag,output,a:hover,.link{color:var(--b)}strong{font:bold 28px Arial;letter-spacing:-2px}.tag{font:12px monospace;letter-spacing:1px}section{display:none;padding-top:40px}section.on{display:block;animation:enter .32s ease-out}@keyframes enter{from{opacity:.65;transform:translateY(4px)}}@media(prefers-reduced-motion:reduce){section.on{animation:none}}
+h1{font-size:clamp(36px,5vw,68px);letter-spacing:-.06em;margin:14px 0 26px;line-height:1}p{line-height:1.7;color:#47536d}#hero{display:grid;grid-template-columns:36% 64%;align-items:center;margin-bottom:32px}#hero h1{font-size:clamp(64px,9vw,116px);margin:18px 0}canvas{display:block;width:100%;height:clamp(260px,29vw,370px)}.row{padding:21px 0;border-top:var(--l)}.row span{flex:1;font-size:24px;letter-spacing:-.04em}.row small{color:#606d87;font:13px monospace}.row i{font:24px Arial;color:var(--b)}.row:hover i{transform:translateX(-4px)}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:28px}#land{height:auto;aspect-ratio:16/9;background:#eff3ff}label{display:block;margin:12px 0;font-size:14px}output{float:right}input[type=range]{width:100%;accent-color:var(--b)}button,select{cursor:pointer;font:inherit;color:inherit;background:transparent;border:var(--l);border-radius:7px;padding:10px 14px;min-height:44px}button:hover{border-color:var(--b)}button.primary{color:white;background:var(--b)}.bar{gap:8px;margin:16px 0}.pair{grid-template-columns:1fr 1fr;gap:14px}textarea{width:100%;height:36vh;padding:16px;border:var(--l);border-radius:8px;resize:vertical;color:#172444;background:white;font:16px/1.55 monospace}#result{background:#eef2ff}#video{max-width:720px;margin:auto}#share{height:144px}aside{line-height:1.8;border-top:var(--l);padding:18px 0;overflow-wrap:anywhere}
+@media(max-width:740px){section{padding-top:26px}#hero,.grid{grid-template-columns:1fr;gap:10px}#hero{margin:0 0 18px}#hero p{margin:0}canvas{height:190px}.row span{font-size:19px}.row small{display:none}header,footer{padding:18px 0}.bar{font-size:14px}textarea{height:23vh}#hero h1{margin:10px 0}footer{margin-top:26px}}
+</style>
+<header><a href="#home"><strong>K<b>.</b></strong> / LAB</a><a id="nav" href="#home">工具目錄 ↗</a></header>
+<main>
+<section id="home" class="on"><div id="hero"><div><div class="tag">KEN CHAN　/　01—03</div><h1>K<b>.</b>Lab</h1><p>一些小實驗，幾件順手的工具。</p></div><a href="#terrain" aria-label="進入粒子地形"><canvas id="cover"></canvas></a></div>
+<a class="row" href="#terrain"><b class="tag">01</b><span>Terrain Generator</span><small>粒子地形　/　CREATIVE</small><i>↗</i></a>
+<a class="row" href="#json"><b class="tag">02</b><span>JSON Formatter</span><small>格式整理　/　DEVELOPER</small><i>↗</i></a>
+<a class="row" href="#video"><b class="tag">03</b><span>Video Downloader</span><small>影片下載　/　OWNER PREVIEW</small><b>原型</b><i>↗</i></a></section>
+<section id="terrain"><div class="tag">01　/　CREATIVE</div><h1>Terrain Generator</h1><div class="grid"><canvas id="land" aria-label="粒子地形預覽"></canvas><div>
+<div class="tag">SEED　<output id="seed">0522</output></div>
+<label>山峰高度　<output id="el"></output><input type="range" id="elev" min="20" max="90" value="62"></label>
+<label>粗糙度　<output id="ro"></output><input type="range" id="rough" value="45"></label>
+<label>粒子密度　<output id="de"></output><input type="range" id="density" min="20" value="75"></label>
+<div class="bar"><button id="shuffle">換一座山</button><button id="reset">重設</button></div><div class="bar"><select id="ratio" aria-label="圖片比例"><option>16:9</option><option>9:16</option></select><button class="primary" id="save">下載 PNG ↓</button></div></div></div></section>
+<section id="json"><div class="tag">02　/　DEVELOPER</div><h1>JSON Formatter</h1><div class="bar"><button class="primary" id="format">格式化</button><select id="indent" aria-label="縮排"><option value="2">2 格</option><option value="4">4 格</option></select><button id="minify">壓縮</button><button id="copy">複製</button><button id="clear">清空</button></div>
+<div class="grid pair"><textarea id="source" aria-label="輸入 JSON" spellcheck="false">{"project":"K.Lab","seed":522,"tools":["terrain","json"]}</textarea><textarea id="result" aria-label="結果" readonly></textarea></div><p role="status" id="status"></p></section>
+<section id="video"><div class="tag">03　/　OWNER PREVIEW</div><h1>Video Downloader</h1><p>貼上小紅書分享文字或連結。這個原型只在本機辨識網址，不會連線或下載影片。</p><textarea id="share" aria-label="小紅書分享文字" placeholder="分享內容或網址…"></textarea><div class="bar"><button id="extract" class="primary">辨識連結</button><button id="demo">模擬可下載狀態</button><button id="blocked">模擬無法下載</button></div><aside role="status" id="message">等待輸入</aside></section>
+</main><footer><span>K.LAB　/　PROTOTYPE 01</span><span>本機處理 · 無上傳</span></footer>
+<script>
+const $=id=>document.getElementById(id), val=id=>+$(id).value
+let seed=522
+function draw(c,exporting=false){
+ const hero=c.id==='cover',d=Math.min(devicePixelRatio,2)
+ if(!exporting){c.width=c.clientWidth*d;c.height=c.clientHeight*d}
+ const w=c.width,h=c.height,g=c.getContext('2d'),s=hero?522:seed,H=hero?.62:val('elev')/100,R=hero?.45:val('rough')/100
+ let n=s+1;const rand=()=>((n=Math.imul(1664525,n)+1013904223>>>0)/4294967296)
+ if(!hero){g.fillStyle='#eff3ff';g.fillRect(0,0,w,h)}
+ const m=hero?190:65+val('density')*2,r=Math.min(w,h)*.004
+ const sin=Math.sin
+ for(let j=0;j<125;j++){
+ const t=j/125
+ g.fillStyle='rgba(27,65,227,'+(.16+.72*t)+')'
+ for(let i=0;i<m;i++){
+ let x=(i+rand()*.7)/m,a=x*8+t*2+s*.17
+ let height=(.44+.22*sin(a)+.16*sin(1.8*a+t*3)+R*(.17*sin(4*a-t*4)+.06*sin(9*a+t*7)+.035*sin(17*a)))
+ let y=.56+.42*t-H*height*(hero?sin(Math.PI*x)**.65:1)*(.65+.35*sin(t*3))+.008*rand()
+ g.fillRect(x*w,y*h,r,r)
+ }
+ }
+}
+function paint(){for(let [id,o] of [['elev','el'],['rough','ro'],['density','de']])$(o).value=val(id)
+ $('seed').value=String(seed).padStart(4,'0')
+ if($('home').classList.contains('on'))draw($('cover'))
+ if($('terrain').classList.contains('on'))draw($('land'))}
+function route(){const id=['terrain','json','video'].find(x=>location.hash==='#'+x)||'home'
+ document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===id))
+ $('nav').textContent=id==='home'?'工具目錄':'← 返回目錄';scrollTo(0,0);paint()}
+onhashchange=route;onresize=paint;route()
+$('terrain').oninput=paint
+$('shuffle').onclick=()=>{seed=Math.floor(Math.random()*10000);paint()}
+$('reset').onclick=()=>{seed=522;document.querySelectorAll('input').forEach(i=>i.value=i.defaultValue);paint()}
+$('ratio').onchange=()=>{$('land').style.aspectRatio=$('ratio').value.replace(':','/');$('land').style.maxWidth=$('ratio').selectedIndex?'min(100%,32vh)':'100%';paint()}
+$('save').onclick=()=>{let c=document.createElement('canvas'),p=$('ratio').selectedIndex;c.width=p?1080:1920;c.height=p?1920:1080;draw(c,true);let a=document.createElement('a');a.download='terrain-'+seed+'.png';a.href=c.toDataURL();a.click()}
+function fmt(compact=false){
+ let src=$('source').value,res=$('result'),status=$('status');res.value=''
+ if(!src.trim()){status.textContent='請輸入 JSON';return}
+ if(src.length>250000){status.textContent='原型最多處理 25 萬個字元';return}
+ try{JSON.parse(src)
+ let depth=0,tab=' '.repeat(val('indent')),out='',prev=''
+ const nl=()=>compact?'':'\n'+tab.repeat(depth)
+ for(let [tok] of src.matchAll(/"(?:\\.|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:"]+/g)){
+ if(tok==='}'||tok===']'){depth--;if(prev!=='['&&prev!=='{')out+=nl()}
+ else if(prev==='['||prev==='{'||prev===',')out+=nl()
+ if(tok==='['||tok==='{')depth++
+ if(depth>120||out.length>2e6)throw Error('超出預覽範圍')
+ out+=tok===':'&&!compact?': ':tok;prev=tok}
+ res.value=out;status.textContent='已在本機完成 · '+out.length+' 字元'
+ }catch(e){status.textContent=e.message}}
+$('format').onclick=()=>fmt();$('indent').onchange=()=>fmt();$('minify').onclick=()=>fmt(true);$('clear').onclick=()=>{$('source').value='';fmt()};$('source').oninput=()=>{$('result').value='';$('status').textContent='等待處理'}
+$('copy').onclick=async()=>{if(!$('result').value)return;try{await navigator.clipboard.writeText($('result').value);$('status').textContent='已複製'}catch{$('result').select();$('status').textContent='已選取，請手動複製'}};fmt()
+const msg=t=>$('message').textContent=t
+$('share').oninput=()=>msg('等待辨識')
+$('extract').onclick=()=>{for(const [u] of $('share').value.matchAll(/https?:\/\/[^\s，。！？、）]+/gi))try{let x=new URL(u);if(/(^|\.)(xhslink\.com|xiaohongshu\.com)$/.test(x.hostname)&&!x.username&&!x.password&&x.pathname!=='/')return msg('已辨識 '+x.hostname+' · 尚未驗證內容或下載權限')}catch{}msg('未找到小紅書分享網址，請檢查輸入。')}
+$('demo').onclick=()=>msg('模擬結果 · 可儲存的影片 · MP4 · 00:06　正式版將在此提供下載按鈕。')
+$('blocked').onclick=()=>msg('模擬結果 · 此內容沒有可用的下載地址，請在原帖查看。')
+</script></html>
