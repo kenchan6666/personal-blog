@@ -8,6 +8,7 @@ import { defaultLocale, isLocale, type Locale } from "@/i18n/config";
 import { fetchPublicResumes, fetchPublicSite } from "@/lib/api";
 import { brandForShell } from "@/lib/site-content";
 import "./globals.css";
+import "./ken.css";
 
 const notoSansTC = Noto_Sans_TC({
   variable: "--font-noto-sans-tc",
@@ -32,10 +33,7 @@ export const metadata: Metadata = {
   title: "ken",
   description: "Job-seeking personal portfolio — projects, articles, journals.",
   icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/mascot.png", type: "image/png", sizes: "512x512" },
-    ],
+    icon: { url: "/ken.svg", type: "image/svg+xml" },
     apple: { url: "/mascot-apple.png", sizes: "180x180" },
   },
 };

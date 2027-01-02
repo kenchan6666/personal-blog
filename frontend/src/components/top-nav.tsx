@@ -45,7 +45,12 @@ function MenuIcon({ open }: { open: boolean }) {
       aria-hidden
       className={`menu-icon${open ? " is-open" : ""}`}
     >
-      <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      >
         <path className="menu-icon-top" d="M4 7h16" />
         <path className="menu-icon-mid" d="M4 12h16" />
         <path className="menu-icon-bot" d="M4 17h16" />
@@ -85,8 +90,13 @@ export function TopNav({
     <>
       <header className="top-nav liquid-glass liquid-glass-bar">
         <div className="top-nav-inner">
-          <Link href={`/${locale}`} className="top-nav-brand" onClick={onNavigate}>
-            {dict.brand}
+          <Link
+            href={`/${locale}`}
+            className="top-nav-brand"
+            onClick={onNavigate}
+          >
+            <span className="k-mark" aria-hidden />
+            <span className="k-word">{dict.brand}</span>
           </Link>
 
           <nav className="top-nav-links" aria-label={dict.brand}>

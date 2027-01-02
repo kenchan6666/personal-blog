@@ -75,6 +75,7 @@ function AdminTabs({ locale, dict, email, onLogout }: Props & { email: string; o
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [editor, setEditor] = useState<"articles" | "projects" | "journals">("articles");
   const requested = searchParams.get("tab");
   const tab: Tab = isTab(requested)
     ? requested
@@ -181,13 +182,30 @@ function AdminTabs({ locale, dict, email, onLogout }: Props & { email: string; o
           </>
         ) : null}
         {tab === "content" ? (
-          <>
-            <div className="grid gap-5">
+          <div className="min-w-0 lg:col-span-2">
+            <div className="k-switch">
+              {(["articles", "projects", "journals"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={editor === kind}
+                  onClick={() => setEditor(kind)}
+                >
+                  {dict.nav[kind]}
+                </button>
+              ))}
+            </div>
+            {/* Keep unsaved edits while switching content types. */}
+            <div className="k-pane" hidden={editor !== "articles"}>
+              <ArticleEditor dict={dict} />
+            </div>
+            <div className="k-pane" hidden={editor !== "projects"}>
               <ProjectEditor locale={locale} dict={dict} />
+            </div>
+            <div className="k-pane" hidden={editor !== "journals"}>
               <JournalEditor dict={dict} />
             </div>
-            <ArticleEditor dict={dict} />
-          </>
+          </div>
         ) : null}
         {tab === "comments" ? (
           <CommentModerator locale={locale} dict={dict} />

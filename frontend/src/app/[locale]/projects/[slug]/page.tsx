@@ -4,6 +4,8 @@ import { MarkdownBody } from "@/components/markdown-body";
 import { PageFrame, PagePanel } from "@/components/page-frame";
 import { SoftLoader } from "@/components/page-loading";
 import { ShareActions } from "@/components/share-actions";
+import { CustomerDemo, ProjectShowcase } from "@/components/project-showcase";
+import { fetchRepoLanguages } from "@/lib/repo-languages";
 import { SourceBrowser } from "@/components/source-browser";
 import { getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { isLocale, type Locale } from "@/i18n/config";
@@ -84,6 +86,8 @@ export default async function ProjectDetailPage({
   ]);
   if (!project) notFound();
   const brand = brandForShell(dict, site);
+  const repo = project.sourceRepo;
+  const languages = await fetchRepoLanguages(repo);
 
   return (
     <PageFrame
@@ -100,7 +104,68 @@ export default async function ProjectDetailPage({
         slug={project.slug}
         labels={dict.share}
       />
-      {project.body ? (
+      {repo && !repo.private ? (
+        <ProjectShowcase
+          key={project.slug}
+          url={repo.htmlUrl}
+          about={copy.about}
+          source={copy.source}
+          browser={
+            <Suspense
+              fallback={
+                <PagePanel label={copy.source}>
+                  <SourceFallback label={copy.sourceLoading} />
+                </PagePanel>
+              }
+            >
+              <ProjectSource
+                slug={project.slug}
+                dict={dict}
+                sourceRepo={repo}
+              />
+            </Suspense>
+          }
+        >
+          <div className="k-overview">
+            <div>
+              {repo.fullName.toLowerCase() === "kenchan6666/customer" && (
+                <CustomerDemo locale={locale} />
+              )}
+              {project.body ? (
+                <MarkdownBody source={project.body} />
+              ) : (
+                <p>{repo.description || repo.fullName}</p>
+              )}
+            </div>
+            <aside>
+              <a href={repo.htmlUrl} target="_blank" rel="noreferrer">
+                {repo.fullName} ↗
+              </a>
+              <p>⑂ {repo.defaultBranch}</p>
+              {languages.length > 0 && (
+                <>
+                  <div className="project-langbar" aria-hidden="true">
+                    {languages.map((l) => (
+                      <span
+                        key={l.name}
+                        style={{ flexGrow: l.share, background: l.color }}
+                      />
+                    ))}
+                  </div>
+                  {languages.map((l) => (
+                    <div className="k-language" key={l.name}>
+                      <span>{l.name}</span>
+                      <span>
+                        {l.share < 0.01 ? "<1" : Math.round(l.share * 100)}%
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </aside>
+          </div>
+        </ProjectShowcase>
+      ) : project.body ? (
         <PagePanel label={copy.about}>
           <MarkdownBody source={project.body} />
         </PagePanel>
@@ -119,21 +184,6 @@ export default async function ProjectDetailPage({
             </a>
           </p>
         </PagePanel>
-      ) : null}
-      {project.sourceRepo && !project.sourceRepo.private ? (
-        <Suspense
-          fallback={
-            <PagePanel label={copy.source}>
-              <SourceFallback label={copy.sourceLoading} />
-            </PagePanel>
-          }
-        >
-          <ProjectSource
-            slug={project.slug}
-            dict={dict}
-            sourceRepo={project.sourceRepo}
-          />
-        </Suspense>
       ) : null}
     </PageFrame>
   );

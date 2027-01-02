@@ -1,3 +1,4 @@
+import { Mascot } from "./mascot";
 import Link from "next/link";
 import type { HeroVisual as HeroVisualConfig, PublicLink } from "@/lib/api";
 import { HeroVisual } from "./hero-visual";
@@ -28,12 +29,31 @@ export function Hero({
   visual = null,
   visualAlt = "",
 }: Props) {
+  // The shipped CMS portrait is the frog. A replacement still uses the CMS visual controls.
+  const frog = visual?.url?.includes("/0ba5aa61296c4f2394650672f78ccfdf.png");
+  const signature = /^(Chan Yat Nam|Ken Chan)$/i.test(content.brand.trim());
   return (
     <section className="home-hero">
-      <div className="home-wrap home-hero-grid">
+      <div
+        className={
+          frog
+            ? "home-wrap home-hero-grid k-with-frog"
+            : "home-wrap home-hero-grid"
+        }
+      >
         <div className="hero-copy">
-          <h1 className="home-hero-name">{content.brand}</h1>
-          {content.headline ? (
+          {signature && <div className="k-location">HONG KONG · UTC+8</div>}
+          <h1 className="home-hero-name">
+            {signature ? (
+              <>
+                Ken <i>Chan</i>
+              </>
+            ) : (
+              content.brand
+            )}
+          </h1>
+          {content.headline &&
+          content.headline.trim() !== content.brand.trim() ? (
             <p className="home-hero-headline">{content.headline}</p>
           ) : null}
           {content.support ? (
@@ -51,7 +71,11 @@ export function Hero({
         </div>
 
         <div className="hero-visual">
-          <HeroVisual visual={visual} alt={visualAlt} />
+          {frog ? (
+            <Mascot locale={locale} />
+          ) : (
+            <HeroVisual visual={visual} alt={visualAlt} />
+          )}
         </div>
       </div>
     </section>

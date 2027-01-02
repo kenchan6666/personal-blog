@@ -74,7 +74,8 @@ export function AdminTopBar({
               aria-label={`${a.viewSite}: ${brand}`}
               title={a.viewSite}
             >
-              {brand}
+              <span className="k-mark" aria-hidden />
+              <span className="k-word">{brand}</span>
             </Link>
             <span className="admin-bar-sep" aria-hidden>
               /
@@ -100,13 +101,20 @@ export function AdminTopBar({
 
           <div className="admin-bar-tools">
             {email ? (
-              <span className="admin-bar-email" title={`${a.signedInAs}: ${email}`}>
+              <span
+                className="admin-bar-email"
+                title={`${a.signedInAs}: ${email}`}
+              >
                 {email}
               </span>
             ) : null}
             <ThemeToggle dict={dict} />
             {onLogout ? (
-              <button type="button" className="admin-bar-logout" onClick={onLogout}>
+              <button
+                type="button"
+                className="admin-bar-logout"
+                onClick={onLogout}
+              >
                 {a.logout}
               </button>
             ) : (

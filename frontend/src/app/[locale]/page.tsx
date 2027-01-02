@@ -16,10 +16,8 @@ import {
 } from "@/lib/api";
 import { formatCount, formatPostDate } from "@/lib/post-meta";
 import { pageMetadata } from "@/lib/seo";
-import { firstMarkdownImage } from "@/lib/markdown-preview";
 import { toProjectTiles } from "@/lib/project-tiles";
-import { ProjectTile } from "@/components/project-tile";
-import { mediaSrcSet, mediaVariant } from "@/lib/content-image";
+import { MiniGithub } from "@/components/mini-github";
 import {
   mergeHeroContent,
   mergeProfileContent,
@@ -54,10 +52,6 @@ async function settle<T>(promise: Promise<T[]>): Promise<T[]> {
   }
 }
 
-function firstImage(markdown: string): string {
-  return firstMarkdownImage(markdown);
-}
-
 function ArticleRow({
   article,
   locale,
@@ -67,7 +61,6 @@ function ArticleRow({
   locale: Locale;
   dict: Dictionary;
 }) {
-  const image = firstImage(article.body);
   return (
     <li>
       <Link href={articleHref(locale, article)} className="post-row">
@@ -76,39 +69,12 @@ function ArticleRow({
             <span className="post-tag">{article.categoryTitle}</span>
           ) : null}
           <h3 className="post-row-title">{article.title}</h3>
-          {article.summary ? (
-            <p className="post-row-summary">{article.summary}</p>
-          ) : null}
           <p className="post-row-meta">
             {formatPostDate(article.publishedAt, locale)} ·{" "}
             {formatCount(dict.archive.minutes, article.readingMinutes)} ·{" "}
             {formatCount(dict.archive.words, article.wordCount)}
           </p>
         </div>
-        {/* Typographic cover (category + date) that the photo, if any, sits on;
-            never an empty grey box while the image loads or when there is none. */}
-        <span className={`post-row-cover${image ? " has-image" : ""}`} aria-hidden>
-          <span className="post-row-cover-label">
-            {article.categoryTitle || dict.articles.title}
-          </span>
-          <span className="post-row-cover-date">
-            {formatPostDate(article.publishedAt, locale)}
-          </span>
-          {image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={mediaVariant(image, 384)}
-              srcSet={mediaSrcSet(image)?.split(", ").slice(0, 3).join(", ")}
-              sizes="(min-width: 900px) 168px, 104px"
-              alt=""
-              width={168}
-              height={96}
-              loading="lazy"
-              decoding="async"
-              className="post-row-image"
-            />
-          ) : null}
-        </span>
       </Link>
     </li>
   );
@@ -151,9 +117,7 @@ export default async function HomePage({
     settle(fetchPublicArticles(locale)),
     settle(fetchPublicJournals(locale)),
   ]);
-  const [featured, ...rest] = await toProjectTiles(projects, locale, {
-    excerptFor: projects[0]?.slug,
-  });
+  const tiles = await toProjectTiles(projects, locale);
   const latestArticles = [...articles]
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, 4);
@@ -174,94 +138,81 @@ export default async function HomePage({
           mergeHeroContent(dict, site).brand,
         )}
       />
-      <ProfileSection content={mergeProfileContent(dict, site)} />
-      <NowLedger
-        now={site?.now}
-        eyebrow={dict.now.eyebrow}
-        locale={locale}
-      />
-      {featured ? (
+
+      <NowLedger now={site?.now} eyebrow={dict.now.eyebrow} locale={locale} />
+      <div className="home-wrap k-feed">
+        {" "}
         <section className="home-section">
-          <div className="home-wrap">
+          <div
+            className={`home-wrap home-writing${latestJournals.length === 0 ? " is-single" : ""}`}
+          >
+            <div>
+              <div className="home-section-head">
+                <div className="home-section-head-copy">
+                  <h2>{dict.articles.title}</h2>
+                  <p className="home-section-lead">
+                    {pageCopy(site, "articlesLead", dict.articles.lead)}
+                  </p>
+                </div>
+                <Link
+                  href={`/${locale}/articles`}
+                  className="home-section-link"
+                >
+                  {dict.hero.ctaArticles}
+                </Link>
+              </div>
+              {latestArticles.length > 0 ? (
+                <ul className="post-list">
+                  {latestArticles.map((article) => (
+                    <ArticleRow
+                      key={article.slug}
+                      article={article}
+                      locale={locale}
+                      dict={dict}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <p className="card home-empty">{dict.articles.empty}</p>
+              )}
+            </div>
+            {latestJournals.length > 0 ? (
+              <div>
+                <div className="home-section-head">
+                  <h2>{dict.journals.title}</h2>
+                  <Link
+                    href={`/${locale}/journals`}
+                    className="home-section-link"
+                  >
+                    {dict.nav.journals}
+                  </Link>
+                </div>
+                <ul className="card journal-list">
+                  {latestJournals.map((journal) => (
+                    <JournalRow
+                      key={journal.slug}
+                      journal={journal}
+                      locale={locale}
+                    />
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        </section>
+        {tiles.length > 0 && (
+          <section className="home-section">
             <div className="home-section-head">
-              <h2>{dict.nav.projects}</h2>
+              <h2>Mini GitHub</h2>
               <Link href={`/${locale}/projects`} className="home-section-link">
                 {dict.hero.ctaProjects}
               </Link>
             </div>
-            <ProjectTile
-              project={featured}
-              variant="feature"
-              sourceLabel={dict.projects.source}
-              aboutLabel={dict.projects.about}
-            />
-            {rest.length > 0 ? (
-              <ul className="project-grid">
-                {rest.map((project) => (
-                  <li key={project.href}>
-                    <ProjectTile
-                      project={project}
-                      sourceLabel={dict.projects.source}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-      <section className="home-section">
-        <div
-          className={`home-wrap home-writing${latestJournals.length === 0 ? " is-single" : ""}`}
-        >
-          <div>
-            <div className="home-section-head">
-              <div className="home-section-head-copy">
-                <h2>{dict.articles.title}</h2>
-                <p className="home-section-lead">
-                  {pageCopy(site, "articlesLead", dict.articles.lead)}
-                </p>
-              </div>
-              <Link href={`/${locale}/articles`} className="home-section-link">
-                {dict.hero.ctaArticles}
-              </Link>
-            </div>
-            {latestArticles.length > 0 ? (
-              <ul className="post-list">
-                {latestArticles.map((article) => (
-                  <ArticleRow
-                    key={article.slug}
-                    article={article}
-                    locale={locale}
-                    dict={dict}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p className="card home-empty">{dict.articles.empty}</p>
-            )}
-          </div>
-          {latestJournals.length > 0 ? (
-            <div>
-              <div className="home-section-head">
-                <h2>{dict.journals.title}</h2>
-                <Link href={`/${locale}/journals`} className="home-section-link">
-                  {dict.nav.journals}
-                </Link>
-              </div>
-              <ul className="card journal-list">
-                {latestJournals.map((journal) => (
-                  <JournalRow
-                    key={journal.slug}
-                    journal={journal}
-                    locale={locale}
-                  />
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-      </section>
+            <MiniGithub items={tiles} all={dict.archive.all} />
+          </section>
+        )}
+      </div>
+      <ProfileSection content={mergeProfileContent(dict, site)} />
     </>
   );
 }
