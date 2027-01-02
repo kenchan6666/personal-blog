@@ -20,6 +20,7 @@ import { GitHubConnect } from "./github-connect";
 import { JournalEditor } from "./journal-editor";
 import { ProjectEditor } from "./project-editor";
 import { ResumeEditor } from "./resume-editor";
+import { MediaSettings } from "./lab-media/settings";
 import { SiteEditor } from "./site-editor";
 
 type Props = {
@@ -173,6 +174,7 @@ function AdminTabs({ locale, dict, email, onLogout }: Props & { email: string; o
         ) : null}
         {tab === "site" ? (
           <>
+            <MediaSettings locale={locale} expanded={searchParams.get("media") === "1"} />
             <div className="lg:col-span-2">
               <SiteEditor dict={dict} />
             </div>

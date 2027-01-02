@@ -56,3 +56,28 @@ test("recognize only observed public media hosts and retain URL query", () => {
     assert.equal(identify(href.replace(host, host + ".example.com")), null);
   }
 });
+
+test("try verified alternatives only", async (t) => {
+  const { downloadFirst } = await import("./media");
+  const calls: string[] = [];
+  const primary = cdn
+    .replace("video-hw", "v10")
+    .replace("xhscdn", "rednotecdn");
+  const backup = primary.replace("v10", "v14-ae");
+  assert.equal(identify(cdn.replace("video-hw", "video-v2"))?.kind, "direct");
+  assert.equal(identify("https://xhslink.cn/o/a1")?.kind, "note");
+  t.mock.method(globalThis, "fetch", async (href: string) => {
+    calls.push(href);
+    return href === backup
+      ? new Response("0000ftyp" + "a".repeat(25), {
+          headers: { "Content-Type": "video/mp4" },
+        })
+      : new Response("", { status: 403 });
+  });
+  const blob = await downloadFirst(
+    [primary, "https://untrusted.invalid/file.mp4", backup],
+    new AbortController().signal,
+  );
+  assert.equal(blob.size, 33);
+  assert.deepEqual(calls, [primary, backup]);
+});

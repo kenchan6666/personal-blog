@@ -1,7 +1,6 @@
 const mediaHosts = new Set([
   "sns-video-hw.xhscdn.com",
-  "sns-v11.rednotecdn.com",
-  "sns-v28.rednotecdn.com",
+  "sns-video-v2.xhscdn.com",
 ]);
 export function identify(raw: string) {
   const found = raw.match(/https:\/\/[^\s<>"'，。！？、；【】（）]+/gi) ?? [];
@@ -15,13 +14,13 @@ export function identify(raw: string) {
       const href = url.href;
       if (
         (mediaHosts.has(host) ||
-          /^sns-v[0-9]{1,3}\.rednotecdn\.com$/.test(host)) &&
+          /^sns-v[0-9]{1,3}(?:-ae)?\.rednotecdn\.com$/.test(host)) &&
         /^\/stream\/[\w/-]+\.mp4$/i.test(path)
       )
         return { kind: "direct", href } as const;
       if (
         (host === "r.rednote.com" && /^\/o\/[a-z0-9_-]+\/?$/i.test(path)) ||
-        (host === "xhslink.com" &&
+        ((host === "xhslink.com" || host === "xhslink.cn") &&
           /^\/(?:[a-z]\/)?[a-z0-9_-]+\/?$/i.test(path)) ||
         (["www.xiaohongshu.com", "www.rednote.com"].includes(host) &&
           /^\/(?:explore|discovery\/item)\/[a-z0-9]+\/?$/i.test(path))
@@ -126,4 +125,18 @@ export function publicMedia(doc: Document, url: string) {
     }
   }
   return unique.size === 1 ? [...unique][0] : null;
+}
+
+export async function downloadFirst(sources: string[], signal: AbortSignal) {
+  let last: unknown = Error("invalid");
+  for (const url of sources.slice(0, 4)) {
+    signal.throwIfAborted();
+    try {
+      return await mediaFile(url, signal);
+    } catch (e) {
+      if (e instanceof Error && e.message === "limit") throw e;
+      last = e;
+    }
+  }
+  throw last;
 }

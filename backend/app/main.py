@@ -475,6 +475,27 @@ def create_app(
         owner_actor.set("session")
         return email
 
+    @app.api_route("/api/owner/lab/media", methods=["GET", "PUT", "DELETE"])
+    async def lab_settings(request: Request, owner: str = Depends(require_owner)):
+        from .lab_provider import key, stats
+        if owner_actor.get() != "session":
+            raise HTTPException(403)
+        if request.method == "PUT":
+            if request.headers.get("content-type", "").split(";")[0] != "text/plain":
+                raise HTTPException(415)
+            raw = bytearray()
+            async for chunk in request.stream():
+                if len(raw) + len(chunk) > 512:
+                    raise HTTPException(413)
+                raw.extend(chunk)
+            token = raw.strip()
+            if not 20 <= len(token) <= 512 or not all(33 <= b <= 126 for b in token):
+                raise HTTPException(400, "invalid_key")
+            await key(token.decode("ascii"))
+        elif request.method == "DELETE":
+            await key("")
+        return await stats(app.state.redis)
+
     register_agent_routes(app, require_owner)
     register_public_agent_routes(app)
     register_resume_routes(app, require_owner)

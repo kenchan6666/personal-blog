@@ -9,14 +9,12 @@ import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from .lab_provider import MEDIA, fallback, normalize_id
+
 NOTE = re.compile(
-    r"https://(?:r\.rednote\.com/o/[\w-]+|xhslink\.com/(?:[a-zA-Z]/)?[\w-]+|"
+    r"https://(?:r\.rednote\.com/o/[\w-]+|xhslink\.(?:com|cn)/(?:[a-zA-Z]/)?[\w-]+|"
     r"www\.(?:xiaohongshu|rednote)\.com/(?:explore|discovery/item)/[a-zA-Z0-9]+)/?"
     r"(?:\?[^\s#\\]*)?", re.ASCII
-)
-MEDIA = re.compile(
-    r"https://(?:sns-v[0-9]{1,3}\.rednotecdn\.com|sns-video-hw\.xhscdn\.com)"
-    r"/stream/[\w/-]+\.mp4(?:\?[^\s#\\]*)?", re.ASCII
 )
 HEADERS = {
     "Accept": "text/html,application/xhtml+xml",
@@ -44,7 +42,7 @@ class Tags(HTMLParser):
             self.urls.add(url)
 
 
-async def resolve(client, url, reasons=None):
+async def resolve(client, url, reasons=None, ids=None):
     def fail(reason):
         if reasons is not None:
             reasons.append(reason)
@@ -53,6 +51,11 @@ async def resolve(client, url, reasons=None):
     for _ in range(5):
         if len(url) > 8192 or not NOTE.fullmatch(url):
             return fail("unsupported_redirect")
+        note_id = normalize_id(url)
+        if ids is not None and note_id:
+            if ids and ids[0] != note_id:
+                return fail("unsupported_redirect")
+            ids.append(note_id)
         async with client.stream("GET", url, follow_redirects=False) as response:
             if response.next_request:
                 target = response.next_request.url
@@ -96,17 +99,26 @@ async def lookup(request: Request, ip: str):
     now = time.monotonic()
     while recent and recent[0][0] <= now - 60:
         recent.popleft()
-    if slots.locked() or len(recent) >= 30 or sum(k == ip for _, k in recent) >= 6:
+    if slots.locked() or len(recent) >= 30 or sum(k == ip for _, k in recent) >= 3:
         raise HTTPException(429)
     recent.append((now, ip))
-    reasons = []
-    try:
-        async with slots, asyncio.timeout(25), httpx.AsyncClient(
-            headers=HEADERS, timeout=12, trust_env=False
-        ) as client:
-            media = await resolve(client, url, reasons)
-    except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, ValueError):
-        media = None
-    if not media:
-        raise HTTPException(422, detail=reasons[0] if reasons else "upstream_error")
-    return JSONResponse({"url": media}, headers={"Cache-Control": "private, no-store"})
+    reasons, ids = [], []
+    async with slots:
+        try:
+            async with asyncio.timeout(10), httpx.AsyncClient(
+                headers=HEADERS, timeout=8, trust_env=False
+            ) as client:
+                media = await resolve(client, url, reasons, ids)
+        except (TimeoutError, httpx.HTTPError, httpx.InvalidURL, ValueError):
+            media = None
+        reason = reasons[0] if reasons else "upstream_error"
+        urls = [media] if media else []
+        if not urls and ids and reason in {"login_required", "unsupported_video", "upstream_error", "no_video"}:
+            try:
+                urls = await fallback(request.app.state.redis, ids[0])
+            except (TimeoutError, httpx.HTTPError, ValueError, RecursionError):
+                raise HTTPException(502, "provider_unavailable") from None
+        if not urls:
+            raise HTTPException(422, detail=reason)
+        return JSONResponse({"url": urls[0], "alternates": urls[1:]},
+                            headers={"Cache-Control": "private, no-store"})

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { identify, mediaFile } from "@/components/lab-media/media";
+import { identify, downloadFirst } from "@/components/lab-media/media";
 import Device from "./device";
 import type { labels } from "./labels";
 
@@ -72,7 +72,8 @@ export default function Downloader({
     const timeout = setTimeout(() => ctrl.abort(), 90000);
     setBusy(true);
     try {
-      let src = input.href;
+      const src = input.href;
+      let sources = [src];
       if (input.kind === "note") {
         say(t.busy);
         const r = await fetch("/api/lab/media", {
@@ -87,11 +88,12 @@ export default function Downloader({
         if (r.status === 422 && (await r.json()).detail === "login_required")
           throw Error("login");
         if (!r.ok) throw Error("note");
-        src = (await r.json()).url;
+        const { url, alternates = [] } = await r.json();
+        sources = [url, ...alternates];
       }
       if (current.current !== ctrl) return;
       say(t.loading);
-      const blob = await mediaFile(src, ctrl.signal);
+      const blob = await downloadFirst(sources, ctrl.signal);
       if (current.current !== ctrl) return;
       const file = new File([blob], "K-Lab-video.mp4", { type: "video/mp4" });
       setResult({
