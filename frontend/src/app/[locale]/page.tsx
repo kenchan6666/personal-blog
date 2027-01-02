@@ -14,15 +14,12 @@ import {
   type PublicArticle,
   type PublicJournal,
 } from "@/lib/api";
+import { firstParagraph } from "@/lib/markdown-preview";
 import { formatCount, formatPostDate } from "@/lib/post-meta";
 import { pageMetadata } from "@/lib/seo";
 import { toProjectTiles } from "@/lib/project-tiles";
 import { MiniGithub } from "@/components/mini-github";
-import {
-  mergeHeroContent,
-  mergeProfileContent,
-  pageCopy,
-} from "@/lib/site-content";
+import { mergeHeroContent, mergeProfileContent } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
 
@@ -56,25 +53,39 @@ function ArticleRow({
   article,
   locale,
   dict,
+  index,
 }: {
   article: PublicArticle;
   locale: Locale;
   dict: Dictionary;
+  index: number;
 }) {
+  const latest = index === 0;
+  const excerpt =
+    latest && (article.summary.trim() || firstParagraph(article.body));
   return (
     <li>
-      <Link href={articleHref(locale, article)} className="post-row">
-        <div className="post-row-text">
-          {article.categoryTitle ? (
-            <span className="post-tag">{article.categoryTitle}</span>
-          ) : null}
-          <h3 className="post-row-title">{article.title}</h3>
-          <p className="post-row-meta">
-            {formatPostDate(article.publishedAt, locale)} ·{" "}
-            {formatCount(dict.archive.minutes, article.readingMinutes)} ·{" "}
-            {formatCount(dict.archive.words, article.wordCount)}
-          </p>
-        </div>
+      <Link
+        href={articleHref(locale, article)}
+        className={latest ? "k-lead" : "k-story"}
+      >
+        <span className="k-index" aria-hidden="true">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        {latest && <span className="k-latest">{dict.articles.latest}</span>}
+        <h3>{article.title}</h3>
+        <time dateTime={article.publishedAt}>
+          {formatPostDate(article.publishedAt, locale)}
+          {latest && (
+            <> · {formatCount(dict.archive.minutes, article.readingMinutes)}</>
+          )}
+        </time>
+        {excerpt && excerpt !== article.title && <p>{excerpt}</p>}
+        {latest && (
+          <span className="k-read" aria-hidden="true">
+            ↗
+          </span>
+        )}
       </Link>
     </li>
   );
@@ -141,19 +152,13 @@ export default async function HomePage({
 
       <NowLedger now={site?.now} eyebrow={dict.now.eyebrow} locale={locale} />
       <div className="home-wrap k-feed">
-        {" "}
         <section className="home-section">
           <div
             className={`home-wrap home-writing${latestJournals.length === 0 ? " is-single" : ""}`}
           >
             <div>
               <div className="home-section-head">
-                <div className="home-section-head-copy">
-                  <h2>{dict.articles.title}</h2>
-                  <p className="home-section-lead">
-                    {pageCopy(site, "articlesLead", dict.articles.lead)}
-                  </p>
-                </div>
+                <h2>{dict.articles.title}</h2>
                 <Link
                   href={`/${locale}/articles`}
                   className="home-section-link"
@@ -162,10 +167,11 @@ export default async function HomePage({
                 </Link>
               </div>
               {latestArticles.length > 0 ? (
-                <ul className="post-list">
-                  {latestArticles.map((article) => (
+                <ul className="k-stories">
+                  {latestArticles.map((article, index) => (
                     <ArticleRow
                       key={article.slug}
+                      index={index}
                       article={article}
                       locale={locale}
                       dict={dict}
