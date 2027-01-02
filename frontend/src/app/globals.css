@@ -355,50 +355,21 @@ a:visited {
   box-shadow: var(--card-shadow);
 }
 
-.sidebar-guide-orb,
 .guide-orb {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--text-primary) 16%, transparent);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 55%), transparent 20%),
-    color-mix(in srgb, var(--panel-fill-strong) 88%, transparent);
-  box-shadow: inset 0 0 10px rgb(255 255 255 / 18%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1.5px solid currentColor;
+  border-radius: 50% 50% 50% 3px;
+  color: var(--blue);
 }
 
-.sidebar-guide-orb {
-  width: 2rem;
-  height: 2rem;
-}
-
-.sidebar-guide-orb i,
 .guide-orb i {
-  position: absolute;
-  top: 50%;
-  left: 50%;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
-  background: #ff8a65;
-  box-shadow: 0 0 7px rgb(255 138 101 / 55%);
-  animation: guide-particle 3.6s linear infinite;
-}
-
-.sidebar-guide-orb i {
-  width: 0.18rem;
-  height: 0.18rem;
-}
-
-.sidebar-guide-orb i:nth-child(2),
-.guide-orb i:nth-child(2) {
-  animation-delay: -1.2s;
-  animation-duration: 4.4s;
-}
-
-.sidebar-guide-orb i:nth-child(3),
-.guide-orb i:nth-child(3) {
-  animation-delay: -2.5s;
-  animation-duration: 3.1s;
+  background: currentColor;
 }
 
 .public-guide {
@@ -420,10 +391,8 @@ a:visited {
   position: absolute;
   inset: 0;
   border: 0;
-  background: var(--scrim);
+  background: rgb(14 15 19 / 30%);
   opacity: 0;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   transition: opacity 240ms ease;
 }
 
@@ -432,81 +401,50 @@ a:visited {
 }
 
 .public-guide-panel {
+  --guide-pad: clamp(1.1rem, 6vw, 2rem);
   position: absolute;
-  top: max(0.75rem, env(safe-area-inset-top));
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-  left: max(0.75rem, env(safe-area-inset-left));
+  inset: 0 0 0 auto;
   display: flex;
-  width: min(27rem, calc(100% - 1.5rem));
+  width: min(29rem, 100%);
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-panel);
-  background:
-    radial-gradient(circle at 15% 5%, rgb(255 122 89 / 9%), transparent 28%),
-    linear-gradient(165deg, var(--sidebar-fill-start), var(--sidebar-fill-end));
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    0 24px 70px var(--shadow);
-  backdrop-filter: blur(40px) saturate(180%);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  opacity: 0;
-  transform: translateX(-1rem) scale(0.985);
-  transition:
-    opacity 220ms ease,
-    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.public-guide.is-open .public-guide-panel {
-  opacity: 1;
-  transform: none;
+  border-left: 1px solid var(--hairline);
+  background: var(--paper);
+  color: var(--ink);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 .public-guide-header {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
+  gap: 0.65rem;
+  padding: max(0.85rem, env(safe-area-inset-top)) var(--guide-pad) 0.85rem;
   border-bottom: 1px solid var(--hairline);
 }
 
-.public-guide-header > div {
-  min-width: 0;
-  flex: 1;
-}
-
 .public-guide-header h2 {
-  margin-top: 0.08rem;
-  font-size: 1.08rem;
-  font-weight: 750;
+  flex: 1;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
-.guide-orb {
-  width: 2.6rem;
-  height: 2.6rem;
-  flex: 0 0 auto;
+.public-guide-header .icon-btn {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  font-size: 1.5rem;
 }
 
-.guide-orb i {
-  width: 0.22rem;
-  height: 0.22rem;
+.public-guide-header .icon-btn:last-child {
+  margin-right: -0.65rem;
 }
 
-.guide-orb.is-thinking {
-  box-shadow: 0 0 18px rgb(255 138 101 / 28%);
-}
-
-.guide-orb.is-thinking i {
-  animation-duration: 1.6s;
-}
-
-.guide-orb.is-streaming {
-  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-link) 28%, transparent);
-}
-
-.guide-orb.is-streaming i {
-  background: var(--accent-link);
-  animation-duration: 1.2s;
+.public-guide-header .icon-btn:hover {
+  color: var(--blue);
 }
 
 .public-guide-messages {
@@ -516,72 +454,90 @@ a:visited {
   flex-direction: column;
   gap: 0.7rem;
   overflow-y: auto;
-  padding: 1rem;
+  overscroll-behavior: contain;
+  padding: 1.5rem var(--guide-pad);
 }
 
 .public-guide-welcome {
-  margin: auto 0;
-  color: var(--text-muted);
-  font-size: 0.84rem;
+  margin-top: clamp(0rem, 13dvh - 4rem, 4.5rem);
+  text-wrap: pretty;
+  color: var(--muted);
+  font-size: 0.94rem;
   line-height: 1.65;
+}
+
+.public-guide-welcome h3 {
+  margin-bottom: 0.75rem;
+  color: var(--ink);
+  font-size: clamp(2rem, 10vw, 2.65rem);
+  font-weight: 550;
+  line-height: 1.18;
+  letter-spacing: -0.045em;
+}
+
+.public-guide-welcome h3 span,
+.public-guide-prompts svg,
+.public-guide-prompts button span {
+  color: var(--blue);
 }
 
 .public-guide-prompts {
   display: grid;
-  gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: clamp(1.5rem, 5dvh, 3rem);
+  border-top: 1px solid var(--hairline);
 }
 
 .public-guide-prompts button {
-  padding: 0.66rem 0.75rem;
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  color: var(--text-primary);
-  background: var(--field-bg);
+  display: grid;
+  grid-template-columns: 1.55rem 1fr auto;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 1rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+  background: transparent;
   text-align: left;
-  font-size: 0.76rem;
-  transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    transform 160ms ease;
+  font-size: 1rem;
+  line-height: 1.5;
+  transition: color 160ms ease;
 }
 
-.public-guide-prompts button:hover {
-  border-color: color-mix(in srgb, #ff8a65 28%, var(--hairline));
-  background: var(--panel-fill-strong);
-  transform: translateY(-1px);
+.public-guide-prompts button span {
+  font: 0.75rem var(--font-geist-mono), monospace;
+}
+
+.public-guide-prompts button:is(:hover, :focus-visible) {
+  color: var(--blue);
+}
+
+@media (max-height: 640px) {
+  .public-guide-welcome {
+    margin-top: 0;
+  }
+
+  .public-guide-prompts button {
+    padding-block: 0.65rem;
+  }
 }
 
 .public-guide-message {
-  width: fit-content;
-  max-width: 88%;
-  padding: 0.7rem 0.82rem;
-  border: 1px solid var(--hairline);
-  border-radius: 17px;
-  font-size: 0.8rem;
-  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+  line-height: 1.65;
   animation: public-guide-message-in 220ms ease-out both;
 }
 
 .public-guide-message.is-user {
   align-self: flex-end;
-  border-bottom-right-radius: 5px;
-  color: white;
-  background: linear-gradient(135deg, var(--accent-cta), var(--accent-cta-end));
+  max-width: 90%;
+  padding: 0.6rem 0.9rem;
+  border-right: 2px solid var(--blue);
+  background: color-mix(in srgb, var(--blue) 7%, transparent);
 }
 
 .public-guide-message.is-assistant {
-  align-self: flex-start;
-  border-bottom-left-radius: 5px;
-  background: var(--panel-fill-strong);
-}
-
-.public-guide-message.is-thinking {
-  border-color: color-mix(in srgb, #ff8a65 24%, var(--hairline));
-}
-
-.public-guide-message.is-streaming {
-  border-color: color-mix(in srgb, var(--accent-link) 22%, var(--hairline));
+  padding-block: 0.5rem 1.25rem;
 }
 
 .public-guide-message.is-assistant > :first-child {
@@ -600,53 +556,55 @@ a:visited {
 }
 
 .public-guide-composer {
-  padding: 0.8rem 1rem max(1rem, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--hairline);
+  padding: 0.85rem var(--guide-pad) max(1rem, env(safe-area-inset-bottom));
 }
 
 .public-guide-composer > div {
   display: flex;
   align-items: flex-end;
   gap: 0.45rem;
-  padding: 0.48rem;
-  border: 1px solid var(--glass-border);
-  border-radius: 18px;
-  background: var(--field-bg);
+  padding: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 32%, transparent);
+  border-radius: 8px;
+}
+
+.public-guide-composer > div:focus-within {
+  border-color: var(--blue);
 }
 
 .public-guide-composer textarea {
-  min-height: 2.65rem;
+  min-width: 0;
   flex: 1;
   resize: none;
+  padding: 0.22rem;
   border: 0;
   outline: 0;
-  color: var(--text-primary);
+  color: var(--ink);
   background: transparent;
-  font-size: 0.8rem;
+  font-size: 1rem;
   line-height: 1.45;
 }
 
 .public-guide-composer button {
   display: grid;
-  width: 2.35rem;
-  height: 2.35rem;
-  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  flex: none;
   place-items: center;
   border-radius: 50%;
-  color: white;
-  background: linear-gradient(135deg, var(--accent-cta), var(--accent-cta-end));
-  font-weight: 800;
+  color: var(--paper);
+  background: var(--blue);
 }
 
 .public-guide-composer button:disabled {
-  opacity: 0.45;
+  background: var(--hairline);
+  color: var(--muted);
 }
 
 .public-guide-composer > p {
-  margin-top: 0.52rem;
-  color: var(--text-muted);
-  text-align: center;
-  font-size: 0.64rem;
+  margin-top: 0.55rem;
+  color: var(--muted);
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 
@@ -655,11 +613,6 @@ a:visited {
   color: var(--danger) !important;
   text-align: left !important;
   font-size: 0.72rem !important;
-}
-
-@keyframes guide-particle {
-  from { transform: translate(-50%, -50%) rotate(0deg) translateX(0.62rem); }
-  to { transform: translate(-50%, -50%) rotate(360deg) translateX(0.62rem); }
 }
 
 @keyframes public-guide-message-in {
@@ -4294,11 +4247,6 @@ html[data-theme="dark"] .theme-toggle-moon {
     padding-right: max(0.75rem, env(safe-area-inset-right));
   }
 
-  .public-guide-panel {
-    left: max(0.5rem, env(safe-area-inset-left));
-    right: max(0.5rem, env(safe-area-inset-right));
-    width: auto;
-  }
 }
 
 @media (max-width: 1023px) {
@@ -4921,10 +4869,15 @@ html[data-theme="dark"] .theme-toggle-moon {
   border-color: color-mix(in srgb, var(--accent-link) 22%, var(--hairline));
 }
 
-.agent-message .markdown-body.typeset-reading,
-.public-guide-message .markdown-body.typeset-reading {
+.agent-message .markdown-body.typeset-reading {
   --typeset-size: 0.86rem;
   --typeset-leading: 1.55;
+  --typeset-flow: 0.62rem;
+}
+
+.public-guide-message .markdown-body.typeset-reading {
+  --typeset-size: 0.94rem;
+  --typeset-leading: 1.7;
   --typeset-flow: 0.62rem;
 }
 
@@ -5386,8 +5339,6 @@ html[data-theme="dark"] .theme-toggle-moon {
   .agent-thinking i,
   .agent-stream-caret,
   .agent-knowledge-card.is-live,
-  .sidebar-guide-orb i,
-  .guide-orb i,
   .public-guide-message,
   .public-guide-thinking::after {
     animation: none !important;
@@ -5737,27 +5688,6 @@ html[data-theme="dark"] .theme-toggle-moon {
     width: 30px;
     height: 30px;
   }
-}
-
-.public-guide-scrim {
-  background: var(--lg-scrim);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.public-guide-panel {
-  left: auto;
-  right: max(0.75rem, env(safe-area-inset-right));
-  border: 1px solid var(--lg-edge);
-  border-radius: var(--radius-sheet);
-  background: var(--lg-fill-strong);
-  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-  box-shadow:
-    inset 0 1px 0 var(--lg-highlight),
-    var(--lg-inner),
-    var(--lg-drop);
-  transform: translateX(1rem) scale(0.985);
 }
 
 /* --- buttons ------------------------------------------------------------ */
@@ -6575,11 +6505,6 @@ html[data-theme="dark"] .hero-stage-figure {
 
 /* Phones: the guide panel spans the screen inside the safe area. */
 @media (max-width: 760px) {
-  .public-guide-panel {
-    left: max(0.5rem, env(safe-area-inset-left));
-    right: max(0.5rem, env(safe-area-inset-right));
-    width: auto;
-  }
 }
 
 /* ==========================================================================
@@ -6755,7 +6680,7 @@ html:active-view-transition .guide-fab {
 
 .public-guide-panel {
   opacity: 0;
-  transform: translateY(16px);
+  transform: translateX(24px);
   transition:
     opacity var(--dur-close) var(--ease-apple),
     transform var(--dur-close) var(--ease-apple);

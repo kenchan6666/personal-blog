@@ -4,18 +4,12 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
-import {
-  streamPublicGuide,
-  type PublicGuideMessage,
-} from "@/lib/api";
+import { streamPublicGuide, type PublicGuideMessage } from "@/lib/api";
 import {
   guidePromptsForPath,
   resolveInternalGuideHref,
 } from "@/lib/guide-context";
-import {
-  nextTypedText,
-  typewriterDelayMs,
-} from "@/lib/guide-typewriter";
+import { nextTypedText, typewriterDelayMs } from "@/lib/guide-typewriter";
 import { MarkdownBody } from "./markdown-body";
 
 type Props = {
@@ -49,9 +43,12 @@ function useGuideTypewriter(target: string) {
 
   useEffect(() => {
     if (!typing) return undefined;
-    const timer = window.setTimeout(() => {
-      setShown(nextTypedText(from, target));
-    }, typewriterDelayMs(from, target));
+    const timer = window.setTimeout(
+      () => {
+        setShown(nextTypedText(from, target));
+      },
+      typewriterDelayMs(from, target),
+    );
     return () => window.clearTimeout(timer);
   }, [from, target, typing]);
 
@@ -95,14 +92,18 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
   const awaitingTurn = sending || typing;
   const gapKey = `${sending ? "1" : "0"}:${typed}`;
   const awaitingMore = idleSince === gapKey && awaitingTurn && !typing;
-  const isThinking = awaitingTurn && Boolean(liveAssistant) && !typed.trim();
+  const closeRef = useRef<HTMLButtonElement>(null);
   const isToolWait = sending && liveText && awaitingMore;
   const isStreaming = awaitingTurn && liveText && !awaitingMore;
-  const livePhase = isStreaming
-    ? "streaming"
-    : isThinking || isToolWait
-      ? "thinking"
-      : "";
+
+  function focusGuide() {
+    const target =
+      inputRef.current?.disabled ||
+      window.matchMedia("(pointer: coarse), (max-width: 760px)").matches
+        ? closeRef.current
+        : (inputRef.current ?? closeRef.current);
+    target?.focus({ preventScroll: true });
+  }
 
   useEffect(() => {
     if (!sending && !typing) return undefined;
@@ -112,7 +113,7 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    const frame = window.requestAnimationFrame(focusGuide);
     const root = document.documentElement;
     root.classList.add("is-guide-locked");
     function onKey(event: KeyboardEvent) {
@@ -127,8 +128,12 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
   }, [onClose, open]);
 
   useEffect(() => {
+    if (!messages.length) return;
     endRef.current?.scrollIntoView({
-      behavior: typing ? "auto" : "smooth",
+      behavior:
+        typing || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
       block: "nearest",
     });
   }, [messages, typed, typing]);
@@ -147,7 +152,7 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
     setError("");
     setSending(false);
     setIdleSince("");
-    window.requestAnimationFrame(() => inputRef.current?.focus());
+    window.requestAnimationFrame(focusGuide);
   }
 
   function onMessageClick(event: MouseEvent<HTMLDivElement>) {
@@ -231,12 +236,13 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
     <div
       className={`public-guide${open ? " is-open" : ""}`}
       aria-hidden={!open}
+      inert={!open}
     >
       <button
         type="button"
         className="public-guide-scrim"
         aria-label={dict.close}
-        tabIndex={open ? 0 : -1}
+        tabIndex={-1}
         onClick={onClose}
       />
       <section
@@ -246,20 +252,8 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
         aria-labelledby="public-guide-title"
       >
         <header className="public-guide-header">
-          <span
-            className={`guide-orb${livePhase ? ` is-${livePhase}` : ""}`}
-            aria-hidden="true"
-          >
-            <i />
-            <i />
-            <i />
-          </span>
-          <div>
-            <span className="eyebrow">{dict.eyebrow}</span>
-            <h2 id="public-guide-title" className="display-font">
-              {dict.title}
-            </h2>
-          </div>
+          <span className="k-mark" aria-hidden="true" />
+          <h2 id="public-guide-title">{dict.eyebrow}</h2>
           {messages.length > 0 ? (
             <button
               type="button"
@@ -287,10 +281,11 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
           <button
             type="button"
             className="icon-btn"
+            ref={closeRef}
             aria-label={dict.close}
             onClick={onClose}
           >
-            {'\u00d7'}
+            {"\u00d7"}
           </button>
         </header>
 
@@ -301,16 +296,34 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
         >
           {messages.length === 0 ? (
             <div className="public-guide-welcome">
+              <h3 className="display-font">
+                {dict.title}
+                <span aria-hidden="true">.</span>
+              </h3>
               <p>{dict.intro}</p>
               <div className="public-guide-prompts">
-                {prompts.map((prompt) => (
+                {prompts.map((prompt, index) => (
                   <button
                     key={prompt}
                     type="button"
                     disabled={awaitingTurn}
                     onClick={() => void ask(prompt)}
                   >
+                    <span aria-hidden="true">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
                     {prompt}
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 16 16 4M5 4h11v11" />
+                    </svg>
                   </button>
                 ))}
               </div>
@@ -347,12 +360,18 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
                             <i />
                           </span>
                         ) : (
-                          <span className="agent-stream-caret" aria-hidden="true" />
+                          <span
+                            className="agent-stream-caret"
+                            aria-hidden="true"
+                          />
                         )
                       ) : null}
                     </>
                   ) : (
-                    <span className="agent-thinking" aria-label={dict.waitingModel}>
+                    <span
+                      className="agent-thinking"
+                      aria-label={dict.waitingModel}
+                    >
                       <i />
                       <i />
                       <i />
@@ -365,7 +384,7 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
               </article>
             );
           })}
-          <div ref={endRef} />
+          {messages.length > 0 && <div ref={endRef} />}
         </div>
 
         <form
@@ -383,10 +402,16 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
               maxLength={400}
               value={input}
               disabled={awaitingTurn}
+              aria-label={dict.placeholder}
               placeholder={dict.placeholder}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing &&
+                  event.nativeEvent.keyCode !== 229
+                ) {
                   event.preventDefault();
                   event.currentTarget.form?.requestSubmit();
                 }
@@ -397,7 +422,21 @@ export function PublicGuide({ locale, pathname, dict, open, onClose }: Props) {
               disabled={awaitingTurn || !input.trim()}
               aria-label={dict.send}
             >
-              {awaitingTurn ? "..." : dict.send}
+              {awaitingTurn ? (
+                "…"
+              ) : (
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="M12 21V4m-8 8 8-8 8 8" />
+                </svg>
+              )}
             </button>
           </div>
           <p>{dict.privacy}</p>
